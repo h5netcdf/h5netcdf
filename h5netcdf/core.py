@@ -701,6 +701,26 @@ class BaseVariable(BaseObject):
         # apply padding with fillvalue (both api)
         if padding:
             fv = self.dtype.type(self._h5ds.fillvalue)
+            parts = key if isinstance(key, tuple) else (key,)
+            if self._backend == "h5py" and all(
+                k is Ellipsis or isinstance(k, slice) and (k.step is None or k.step > 0)
+                for k in parts
+            ):
+                # Normalize against the shared dimensions before clipping the
+                # read to the HDF5 extent. A stride keeps its original origin.
+                selection = [
+                    range(*k.indices(size))
+                    for k, size in zip(_expanded_indexer(key, self.ndim), self.shape)
+                ]
+                result = np.full(tuple(map(len, selection)), fv, dtype=self.dtype)
+                stored = tuple(
+                    slice(r.start, min(r.stop, size), r.step)
+                    for r, size in zip(selection, self._h5ds.shape)
+                )
+                if all(s.start < s.stop for s in stored):
+                    data = self._h5ds[stored]
+                    result[tuple(slice(n) for n in data.shape)] = data
+                return result
             h5ds = np.pad(
                 self._h5ds,
                 pad_width=padding,

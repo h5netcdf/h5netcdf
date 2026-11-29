@@ -2096,6 +2096,32 @@ def test_negative_indexing_of_padded_variables(tmp_local_netcdf, api, key):
         np.testing.assert_array_equal(ds["sensor"][key], expected)
 
 
+@requires_netCDF4
+@requires_h5py
+def test_read_padded_window(tmp_local_netcdf, monkeypatch):
+    import h5py
+    import netCDF4
+
+    with netCDF4.Dataset(tmp_local_netcdf, "w") as ds:
+        for name, size in [("x", 8), ("y", 9)]:
+            ds.createDimension(name, None)
+            ds.createVariable(name, "i4", (name,))[:] = np.arange(size)
+        sensor = ds.createVariable("sensor", "i4", ("x", "y"), fill_value=-1)
+        sensor[:4, :5] = np.arange(20).reshape(4, 5)
+
+    expected = np.full((8, 9), -1)
+    expected[:4, :5] = np.arange(20).reshape(4, 5)
+
+    def reject_full_read(*args, **kwargs):
+        raise AssertionError("A window read materialized the complete dataset")
+
+    with h5netcdf.File(tmp_local_netcdf, backend="h5py") as ds:
+        sensor = ds["sensor"]
+        monkeypatch.setattr(h5py.Dataset, "__array__", reject_full_read)
+        for key in [np.s_[1:7:2, -7::3], np.s_[6:, ...], np.s_[3:2, :]]:
+            np.testing.assert_array_equal(sensor[key], expected[key])
+
+
 # https://github.com/h5netcdf/h5netcdf/issues/136
 @requires_h5py_ge_3_7_0
 @requires_netCDF4
