@@ -2150,12 +2150,16 @@ def test_negative_slice_write_does_not_resize_unlimited_dimension(
 
 
 @requires_h5py
-def test_legacy_invalid_scalar_write_preserves_value(tmp_local_netcdf):
+def test_legacy_scalar_write_indexing(tmp_local_netcdf):
     with legacyapi.Dataset(tmp_local_netcdf, "w", backend="h5py") as ds:
         scalar = ds.createVariable("scalar", "i4", ())
-        scalar[()] = 3
-        with pytest.raises(ValueError):
-            scalar[-1] = 9
+        for key, value in [((), 1), (Ellipsis, 2), (slice(None), 3)]:
+            scalar[key] = value
+            assert scalar[()] == value
+
+        for key in (-1, 0, 2000, np.int64(0), (0,), [0], np.array([0])):
+            with pytest.raises(IndexError):
+                scalar[key] = 9
 
     with legacyapi.Dataset(tmp_local_netcdf, "r", backend="h5py") as ds:
         assert ds["scalar"][()] == 3
