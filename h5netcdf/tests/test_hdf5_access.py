@@ -173,12 +173,19 @@ def test_resolving_dimensions_opens_the_variable_at_most_once(
 
 
 @pytest.mark.parametrize(
-    "value",
-    [np.float64(1.5), np.array([1, 2, 3]), "a string", np.bytes_(b"fixed")],
+    ("value", "opens"),
+    [
+        (np.float64(1.5), 1),
+        (np.array([1, 2, 3]), 1),
+        ("a string", 1),
+        # the stored string type is needed to decode fixed-length strings,
+        # see https://github.com/h5py/h5py/issues/2045
+        (np.bytes_(b"fixed"), 2),
+    ],
     ids=["scalar", "array", "vlen string", "fixed string"],
 )
-def test_reading_an_attribute_opens_it_once(
-    tmp_local_netcdf, hdf5_attribute_opens, value
+def test_reading_an_attribute_opens_it_only_when_needed(
+    tmp_local_netcdf, hdf5_attribute_opens, value, opens
 ):
     with h5netcdf.File(tmp_local_netcdf, "w") as f:
         f.attrs["foo"] = value
@@ -187,7 +194,7 @@ def test_reading_an_attribute_opens_it_once(
         before = hdf5_attribute_opens.count
 
         np.testing.assert_equal(f.attrs["foo"], expected)
-        assert hdf5_attribute_opens.count - before == 1
+        assert hdf5_attribute_opens.count - before == opens
 
 
 def test_variables_are_freed_once_their_file_is_closed_and_released(netcdf_file):
