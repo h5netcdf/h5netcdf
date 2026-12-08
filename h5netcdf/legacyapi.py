@@ -78,6 +78,24 @@ class HasAttributesMixin:
 class Variable(core.BaseVariable, HasAttributesMixin):
     _cls_name = "h5netcdf.legacyapi.Variable"
 
+    def __setitem__(self, key, value):
+        if not self.dimensions:
+            key = np.index_exp[key]
+            for index in key:
+                if (
+                    isinstance(index, (int, np.integer)) and not isinstance(index, bool)
+                ) or (
+                    isinstance(index, (list, np.ndarray))
+                    and np.asarray(index).dtype.kind in "iu"
+                ):
+                    raise IndexError("cannot use integer indexing to write to a scalar")
+
+            # netCDF4 accepts a full slice, but h5py requires a scalar selector.
+            if len(key) == 1 and isinstance(key[0], slice) and key[0] == slice(None):
+                key = ()
+
+        super().__setitem__(key, value)
+
     def chunking(self):
         """Return variable chunking information.
 
@@ -204,6 +222,7 @@ class Group(core.Group, HasAttributesMixin):
         endian : str, optional
             Control on-disk storage format.
             Can be any of ``little``, ``big`` or ``native`` (default).
+            Overrides the byte order specified in ``datatype``.
 
         Returns
         -------
@@ -231,12 +250,9 @@ class Group(core.Group, HasAttributesMixin):
 
         # control endian-ess
         endianess = _check_return_dtype_endianess(endian)
-        # needs swapping?
-        if endianess != "=":
-            # transform to numpy dtype and swap endianess
-            dtype = np.dtype(datatype)
-            if dtype.byteorder != "|":
-                datatype = dtype.newbyteorder("S")
+        dtype = np.dtype(datatype)
+        if dtype.byteorder not in ("|", endianess):
+            datatype = dtype.newbyteorder(endianess)
 
         # closer to netCDF4 chunking behavior
         kwds["chunking_heuristic"] = "h5netcdf"

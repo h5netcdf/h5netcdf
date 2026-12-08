@@ -78,7 +78,7 @@ def _transform_1d_boolean_indexers(key):
     )
 
 
-def _expanded_indexer(key, ndim):
+def _expanded_indexer(key, ndim, shape=None, allow_growth=False):
     """Expand indexing key to tuple with length equal the number of dimensions."""
     # ToDo: restructure this routine to gain more performance
     # short circuit, if we have only slice
@@ -110,13 +110,26 @@ def _expanded_indexer(key, ndim):
             f"too many indices for array: array is {ndim}-dimensional, but {len_key} were indexed"
         )
 
-    # convert remaining integer indices to slices
-    key = tuple([slice(k, k + 1) if isinstance(k, int) else k for k in key])
-
     # slices to build resulting key
     k1 = slice(ellipsis)
     k2 = slice(len_key, None) if ellipsis is None else slice(ellipsis + 1, None)
-    return key[k1] + res_dims + key[k2]
+    key = key[k1] + res_dims + key[k2]
+
+    # convert remaining integer indices to slices, checking bounds if shape given
+    # Keep scalar indexers intact for validation by the backend.
+    sizes = (None,) * len(key) if shape is None or ndim == 0 else shape
+    return tuple(_int_to_slice(k, n, allow_growth) for k, n in zip(key, sizes))
+
+
+def _int_to_slice(k, size=None, allow_growth=False):
+    """Convert an integer index to the equivalent one-element slice."""
+    if not isinstance(k, (int, np.integer)):
+        return k
+    k = int(k)
+    if size is not None and (k < -size or (k >= size and not allow_growth)):
+        raise IndexError(f"index {k} is out of bounds for axis with size {size}")
+    # slice(-1, 0) would be empty, so -1 needs an open stop
+    return slice(k, None if k == -1 else k + 1)
 
 
 def _parse_backend(path, mode, backend, **kwargs):
@@ -144,11 +157,6 @@ def _parse_backend(path, mode, backend, **kwargs):
             f"Unknown backend {backend!r} - valid options are: "
             "'pyfive', 'h5py', 'h5pyd'"
         )
-
-    if driver == "h5pyd" and backend not in ["pyfive", "h5py"]:
-        msg = "Specifying driver='h5pyd' is deprecated, please use backend='h5pyd' instead."
-        warnings.warn(msg, DeprecationWarning)
-        backend, driver = "h5pyd", None
 
     if driver is not None:
         if backend not in [None, "h5py"]:
@@ -474,15 +482,6 @@ class BaseVariable(BaseObject):
         if len(coord_ids) >= 1:
             self._h5ds.attrs["_Netcdf4Coordinates"] = coord_ids
 
-    def _ensure_dim_id(self):
-        """Set _Netcdf4Dimid"""
-        # set _Netcdf4Dimid, use id of first dimension
-        # netCDF4 does this when the first variable's data is written
-        if self.dimensions and not self._h5ds.attrs.get("_Netcdf4Dimid", False):
-            dim = self._parent._all_h5groups[self.dimensions[0]]
-            if "_Netcdf4Dimid" in dim.attrs:
-                self._h5ds.attrs["_Netcdf4Dimid"] = dim.attrs["_Netcdf4Dimid"]
-
     def _maybe_resize_dimensions(self, key, value):
         """Resize according to given (expanded) key with respect to variable dimensions.
 
@@ -495,11 +494,24 @@ class BaseVariable(BaseObject):
         """
         new_shape = ()
         v = np.asarray(value)
+        value_shape = (1,) * (self.ndim - v.ndim) + v.shape
         for i, dim in enumerate(self.dimensions):
             # is unlimited dimensions (check in all dimensions)
             if self._parent._all_dimensions[dim].isunlimited():
-                current_dim_size = len(self._parent._all_dimensions[dim])
-                if key[i].stop is None:
+                if any(b is not None and b < 0 for b in (key[i].start, key[i].stop)):
+                    # negative positions count from the end of the shared
+                    # dimension, so extend the variable to the dimension size
+                    new_max = max(
+                        self._parent._all_dimensions[dim].size, self._h5ds.shape[i]
+                    )
+                    # Negative slices cannot grow the shared dimension.
+                    selection_size = len(range(*key[i].indices(new_max)))
+                    if v.ndim <= self.ndim and value_shape[i] not in (
+                        1,
+                        selection_size,
+                    ):
+                        raise IndexError("shape of data does not conform to slice")
+                elif key[i].stop is None:
                     # if stop is None, get dimensions from value,
                     # they must match with variable dimension
                     if v is None:
@@ -516,20 +528,17 @@ class BaseVariable(BaseObject):
                             new_max = 1
                     else:
                         raise IndexError("shape of data does not conform to slice")
-                # if slice stop is negative, we need to check the value size
-                elif key[i].stop < 0:
-                    new_max = v.shape[i] - key[i].stop
                 else:
                     new_max = max(key[i].stop, self._h5ds.shape[i])
-                # resize unlimited dimension if needed but no other variables
-                # this is in line with `netcdf4-python` which only resizes
-                # the dimension and this variable
-                # todo: check above assumptions with latest netcdf4-python/netcdf-c
-                if current_dim_size < new_max and self.name == dim:
-                    self._parent.resize_dimension(dim, new_max)
                 new_shape += (new_max,)
             else:
                 new_shape += (self._parent._all_dimensions[dim].size,)
+
+        # Validate every axis before growing a coordinate dimension.
+        # Other variables retain their stored sizes, as in netCDF4.
+        for dim, size in zip(self.dimensions, new_shape):
+            if self.name == dim and len(self._parent._all_dimensions[dim]) < size:
+                self._parent.resize_dimension(dim, size)
 
         # increase variable size if shape is changing
         if self._h5ds.shape != new_shape:
@@ -652,12 +661,16 @@ class BaseVariable(BaseObject):
                 # Return the maximum index for ndarray, list, slice, or int,
                 # handling empty arrays/lists safely
                 if isinstance(k, np.ndarray):
-                    if k.size == 0:
+                    if k.size == 0 or k.min() < 0:
                         return None
                     return k.max() + 1
                 elif isinstance(k, list):
-                    return max(k) + 1 if k else None
+                    return max(k) + 1 if k and min(k) >= 0 else None
                 elif isinstance(k, slice):
+                    # Negative bounds refer to the full netCDF dimension, not
+                    # the potentially shorter HDF5 dataset or partial padding.
+                    if any(v is not None and v < 0 for v in (k.start, k.stop)):
+                        return None
                     return k.stop
                 elif isinstance(k, int):
                     return k + 1
@@ -746,10 +759,14 @@ class BaseVariable(BaseObject):
 
         if isinstance(self._parent._root, Dataset):
             # resize on write only for legacyapi
-            key = _expanded_indexer(key, self.ndim)
-            key = _transform_1d_boolean_indexers(key)
-            # resize on write only for legacy API
-            self._maybe_resize_dimensions(key, value)
+            resize_key = _transform_1d_boolean_indexers(
+                _expanded_indexer(key, self.ndim, self.shape, allow_growth=True)
+            )
+            self._maybe_resize_dimensions(resize_key, value)
+            # check integer indices against the resized shape
+            key = _transform_1d_boolean_indexers(
+                _expanded_indexer(key, self.ndim, self._h5ds.shape)
+            )
 
         if (
             isinstance(self.datatype, CompoundType)
@@ -905,7 +922,11 @@ class _LazyObjectLookup(Mapping):
 
 
 def _netcdf_dimension_but_not_variable(h5py_dataset):
-    return NOT_A_VARIABLE in h5py_dataset.attrs.get("NAME", b"")
+    name = h5py_dataset.attrs.get("NAME", b"")
+    # h5pyd returns str instead of bytes
+    if isinstance(name, str):
+        name = name.encode("ascii")
+    return NOT_A_VARIABLE in name
 
 
 def _unlabeled_dimension_mix(h5py_dataset):
@@ -1218,7 +1239,8 @@ class Group(Mapping):
     @property
     def _track_order(self):
         if self._root._backend == "h5pyd":
-            return self._h5group.track_order
+            # track_order is True when create_order is set
+            return bool(self._h5group.id.create_order)
 
         # TODO: make a suggestion to upstream to create a property
         # for files to get if they track the order
@@ -1432,15 +1454,6 @@ class Group(Mapping):
         if name in self.variables and h5name not in self._dimensions:
             variable._attach_dim_scales()
             variable._attach_coords()
-
-        # This is a bit of a hack, netCDF4 attaches _Netcdf4Dimid to every variable
-        # when a variable is first written to, after variable creation.
-        # Last known behaviour since netcdf4-python 1.7.2 and netcdf-c 4.9.2
-        if (None in maxshape and maxshape[0] is not None) or (
-            None not in maxshape
-            and len(variable._h5ds.attrs.get("_Netcdf4Coordinates", [])) >= 1
-        ):
-            variable._ensure_dim_id()
 
         # add fillvalue attribute to variable
         if fillvalue is not None:
@@ -1753,11 +1766,11 @@ class Group(Mapping):
         return cmptype
 
 
-def _open_pyfive(path, mode):
+def _open_pyfive(path, mode, **kwargs):
     import pyfive
 
     try:
-        h5file = pyfive.File(path, mode)
+        h5file = pyfive.File(path, mode, **kwargs)
     except Exception:
         raise
     else:
@@ -1765,32 +1778,12 @@ def _open_pyfive(path, mode):
 
 
 def _open_h5pyd(path, mode, **kwargs):
-    original_mode = mode
     if mode != "r":
         kwargs.setdefault("track_order", _get_track_order("h5pyd"))
     if mode == "a":
-        mode = "r+"  # probe for existing before creating
-    try:
-        h5file = h5pyd.File(path, mode, **kwargs)
-    except OSError:
-        if original_mode == "a":
-            msg = (
-                "Append mode for h5pyd now probes with 'r+' first and "
-                "only falls back to 'w' if the file is missing.\n"
-                "To silence this warning use 'r+' (open-existing) or 'w' "
-                "(create-new) directly."
-            )
-            warnings.warn(msg, UserWarning, stacklevel=2)
-
-            try:
-                h5file = h5pyd.File(path, "w", **kwargs)
-            except Exception:
-                raise
-            else:
-                return h5file, False
-        raise
-    else:
-        return h5file, (mode != "w")
+        mode = "r+"
+    h5file = h5pyd.File(path, mode, **kwargs)
+    return h5file, (mode != "w")
 
 
 def _open_h5py(path, mode, **kwargs):
@@ -1900,7 +1893,14 @@ class File(Group):
                     os.environ.get("PYFIVE_UNSUPPORTED_FEATURE", "error"),
                 )
                 self._h5py = pyfive
-                self.__h5file = _open_pyfive(path, mode)
+                # from version 1.2.0 behaviour switched
+                # set decoding_strings = True explicitly
+                if version.parse(pyfive.__version__) >= version.parse("1.2.0"):
+                    self.decode_vlen_strings = (
+                        None if "legacy" in self._cls_name else True
+                    )
+                    kwargs = dict(decode_strings=True)
+                self.__h5file = _open_pyfive(path, mode, **kwargs)
             elif self.backend == "h5pyd":
                 self._h5py = h5pyd
                 self.__h5file, self._preexisting_file = _open_h5pyd(

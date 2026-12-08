@@ -48,6 +48,12 @@ class Attributes(MutableMapping):
                 attr = output
             else:
                 attr = self._h5attrs.get_id(key)
+        # do similar for h5pyd
+        elif self._h5py.__name__ == "h5pyd":
+            attr = self._h5attrs._parent.id.db.getAttributeValue(
+                self._h5attrs._parent.id.uuid, key
+            )
+            output = self._h5attrs[key]
         else:
             # pyfive backend
             attr = output = self._h5attrs[key]
@@ -97,7 +103,9 @@ class Attributes(MutableMapping):
 
         # return item if single element list/array see
         # https://github.com/h5netcdf/h5netcdf/issues/116
-        if not np.isscalar(output) and len(output) == 1:
+        # HDF5 reference scalars are not recognized by np.isscalar,
+        # check for arrays and lists instead.
+        if isinstance(output, (np.ndarray, list)) and len(output) == 1:
             return output[0]
 
         return output
