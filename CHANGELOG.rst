@@ -6,6 +6,7 @@ Development version (unreleased):
 - Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching latest netCDF-C behavior (https://github.com/Unidata/netcdf-c/pull/3483). (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
 - Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
   Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices.
+- Fix writing empty string attributes in ``NETCDF4_CLASSIC`` format, which failed with ``ValueError: Size must be positive``. They are now written like netCDF-C does (size-1 null-terminated string) (:issue:`347`, :pull:`349`) by `Marco <https://github.com/marco8154>`_
 
 Version 1.8.3 (November 11th, 2026):
 
