@@ -3,6 +3,7 @@ Change Log
 
 Development version (unreleased):
 
+- Raise ``CompatibilityError`` for float dtypes without a netCDF counterpart (``float16``, long double) when writing variables and attributes. netCDF-C drops such attributes silently and cannot open files containing such variables; they are still writable with ``invalid_netcdf=True`` (:pull:`344`) by `Mohith Kumar <https://github.com/Mohith-Kumar28>`_
 - Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching latest netCDF-C behavior (https://github.com/Unidata/netcdf-c/pull/3483). (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
 - Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
   Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices.

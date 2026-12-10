@@ -1993,6 +1993,11 @@ class File(Group):
             description = "boolean"
         elif self._h5py.check_dtype(ref=dtype) is not None:
             description = "reference"
+        elif dtype.kind == "f" and dtype.itemsize not in (4, 8):
+            # float16 and long double are HDF5 dtypes without a netCDF
+            # counterpart. netCDF-C drops such attributes and cannot open a
+            # file containing such a variable, so refuse them here.
+            description = str(dtype)
         elif (
             dtype in [int, np.int64, np.uint64, np.uint32, np.uint16, np.uint8]
             and self._format == "NETCDF4_CLASSIC"

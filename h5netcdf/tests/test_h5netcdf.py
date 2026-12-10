@@ -3306,6 +3306,32 @@ def test_nc_complex_compatibility(tmp_local_or_remote_netcdf, netcdf_write_modul
             assert array_equal(ds["data"][:], cdata)
 
 
+@pytest.mark.parametrize("dtype", ["float16", "float128"])
+def test_float_dtypes_without_netcdf_counterpart(tmp_local_netcdf, dtype):
+    if np.dtype(dtype).itemsize in (4, 8):
+        pytest.skip(f"{dtype} has a netCDF counterpart on this platform")
+
+    with h5netcdf.File(tmp_local_netcdf, "w") as ds:
+        ds.dimensions = {"x": 2}
+        with raises(CompatibilityError, match="not a supported NetCDF feature"):
+            ds.create_variable("v", ("x",), dtype=dtype)
+        with raises(CompatibilityError, match="not a supported NetCDF feature"):
+            ds.attrs["a"] = np.array([1.5, 2.5], dtype=dtype)
+
+    # invalid_netcdf=True still allows writing such HDF5-only dtypes
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions = {"x": 2}
+        v = ds.create_variable("v", ("x",), dtype=dtype)
+        v[:] = np.array([1.5, 2.5], dtype=dtype)
+        ds.attrs["a"] = np.array([1.5, 2.5], dtype=dtype)
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as ds:
+        assert ds.variables["v"][:].dtype == np.dtype(dtype)
+        assert array_equal(ds.variables["v"][:], np.array([1.5, 2.5], dtype=dtype))
+        assert np.asarray(ds.attrs["a"]).dtype == np.dtype(dtype)
+        assert array_equal(np.asarray(ds.attrs["a"]), np.array([1.5, 2.5], dtype=dtype))
+
+
 @requires_netCDF4_ge_1_7_0
 def test_complex_type_creation_errors(tmp_local_netcdf):
     complex_array = np.array([0 + 0j, 1 + 0j, 0 + 1j, 1 + 1j, 0.25 + 0.75j])
