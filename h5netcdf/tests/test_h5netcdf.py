@@ -2266,6 +2266,53 @@ def test_group_names(tmp_local_netcdf, local_backend):
             assert ds[name].name == name
 
 
+def test_legacyapi_nested_group_dimensions_and_variables(
+    tmp_local_netcdf, local_backend
+):
+    import netCDF4
+
+    # legacyapi Group.name is the short name, it must not be used as HDF5 path
+    with netCDF4.Dataset(tmp_local_netcdf, mode="w") as ds:
+        ds.createDimension("t", 2)
+        grp = ds.createGroup("a").createGroup("b")
+        grp.createDimension("x", 3)
+        v = grp.createVariable("v", "i4", ("t", "x"))
+        v[:] = np.arange(6).reshape(2, 3)
+
+    with legacyapi.Dataset(tmp_local_netcdf, "r", backend=local_backend) as ds:
+        grp = ds["a"]["b"]
+        assert grp.name == "b"
+        assert len(grp.dimensions["x"]) == 3
+        assert grp.variables["v"].dimensions == ("t", "x")
+        np.testing.assert_array_equal(grp.variables["v"][:], np.arange(6).reshape(2, 3))
+
+    with legacyapi.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("t", 2)
+        grp = ds.createGroup("a").createGroup("b")
+        grp.createDimension("x", 3)
+        v = grp.createVariable("v", "i4", ("t", "x"))
+        v[:] = np.arange(6).reshape(2, 3)
+
+    with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        v = ds["a/b/v"]
+        assert v.dimensions == ("t", "x")
+        np.testing.assert_array_equal(v[:], np.arange(6).reshape(2, 3))
+
+    # a top-level group with the same name must not be used instead
+    with netCDF4.Dataset(tmp_local_netcdf, mode="w") as ds:
+        ds.createGroup("b").createVariable("v", "i4", ())[...] = 111
+        ds.createGroup("a").createGroup("b").createVariable("v", "i4", ())[...] = 222
+
+    with legacyapi.Dataset(tmp_local_netcdf, "a") as ds:
+        v = ds["a"]["b"].variables["v"]
+        assert v[...] == 222
+        v[...] = 999
+
+    with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        assert ds["b/v"][...] == 111
+        assert ds["a/b/v"][...] == 999
+
+
 @pytest.mark.parametrize("datatype", [">i2", "<i2", ">f4", "<f4", ">f8", "<f8"])
 @pytest.mark.parametrize("endian", ["native", "little", "big"])
 def test_legacyapi_explicit_dtype_endian(
