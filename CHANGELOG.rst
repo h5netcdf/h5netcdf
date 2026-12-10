@@ -4,8 +4,8 @@ Change Log
 Development version (unreleased):
 
 - Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching latest netCDF-C behavior (https://github.com/Unidata/netcdf-c/pull/3483). (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
-- Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
-  Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices.
+- Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record. Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices. (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
+- Improve metadata access performance for read-only files by caching variable and dimension properties, reducing repeated HDF5 lookups when resolving dimension scales, and optimizing attribute reads. (:issue:`195`), (:pull:`326`) by `Martin Raspaud <https://github.com/mraspaud>`_
 
 Version 1.8.3 (November 11th, 2026):
 
