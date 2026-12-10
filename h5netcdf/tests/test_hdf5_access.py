@@ -106,11 +106,11 @@ def test_repeated_variable_metadata_access_opens_no_hdf5_objects_in_read_mode(
         assert hdf5_object_opens.count == before
 
 
-def test_file_rewritten_on_disk_shows_new_content_when_reopened(tmpdir):
+def test_file_rewritten_on_disk_shows_new_content_when_reopened(tmp_path):
     # an open (read-only) file must not keep serving stale HDF5 state to a
     # new handle on the same path, see pydata/xarray#4862
-    path = str(tmpdir.join("data.nc"))
-    rewritten_path = str(tmpdir.join("rewritten.nc"))
+    path = tmp_path / "data.nc"
+    rewritten_path = tmp_path / "rewritten.nc"
     for filename, value in ((path, 1.0), (rewritten_path, 2.0)):
         with h5netcdf.File(filename, "w") as f:
             f.dimensions = {"x": 3}
@@ -127,11 +127,11 @@ def test_file_rewritten_on_disk_shows_new_content_when_reopened(tmpdir):
 
 
 def test_dimension_name_lookups_do_not_grow_with_variables_sharing_them(
-    tmpdir, hdf5_name_lookups
+    tmp_path, hdf5_name_lookups
 ):
     lookups = {}
     for n_variables in (1, 10):
-        path = str(tmpdir.join(f"{n_variables}.nc"))
+        path = tmp_path / f"{n_variables}.nc"
         _variables_sharing_dimensions(path, n_variables)
         with h5netcdf.File(path, "r") as f:
             variables = list(f.variables.values())
