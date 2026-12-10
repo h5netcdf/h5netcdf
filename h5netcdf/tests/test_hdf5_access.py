@@ -1,7 +1,7 @@
-"""Tests on how much HDF5 work h5netcdf does to serve metadata requests.
+"""Tests how often h5netcdf accesses HDF5 files to serve metadata requests.
 
-Metadata access patterns (e.g. xarray opening a file lazily) query the same
-objects many times, so re-doing HDF5 work on every query is costly for files
+Metadata access patterns (e.g. xarray opening a file lazily) may query the
+same objects repeatedly. These HDF5 lookups can be costly in files
 with many variables and groups.
 """
 
@@ -206,3 +206,16 @@ def test_variables_are_freed_once_their_file_is_closed_and_released(netcdf_file)
     gc.collect()
 
     assert foo_ref() is None
+
+
+def test_dimension_name_from_ref_for_h5py_created_scale(tmp_local_netcdf):
+    with h5py.File(tmp_local_netcdf, "w") as h5:
+        x = h5.create_dataset("x", shape=(4,))
+        x.make_scale("x")
+        foo = h5.create_dataset("foo", shape=(4,))
+        foo.dims[0].attach_scale(x)
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as f:
+        ref = f._h5file["foo"].attrs["DIMENSION_LIST"][0][-1]
+        assert f._dimension_name_from_ref(ref) == "x"
+        assert f["foo"].dimensions == ("x",)
