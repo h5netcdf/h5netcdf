@@ -1198,7 +1198,7 @@ class Group(Mapping):
                 if v.attrs.get("CLASS") == b"DIMENSION_SCALE":
                     # add dimension and retrieve size
                     self._dimensions.add(k)
-                    if self._root._resolves_dimensions_by_address:
+                    if self._root._can_resolve_dimensions_by_address:
                         addr = self._root._h5py.h5o.get_info(v.id).addr
                         self._dimensions_by_addr[addr] = self._dimensions[k]
                 else:
@@ -1620,7 +1620,7 @@ class Group(Mapping):
         dimensions of this group and its ancestors.
         """
         root = self._root
-        if root._resolves_dimensions_by_address:
+        if root._can_resolve_dimensions_by_address:
             h5py = root._h5py
             addr = h5py.h5o.get_info(h5py.h5r.dereference(ref, root._h5file.id)).addr
             dim = self._all_dimensions_by_addr.get(addr)
@@ -1998,7 +1998,7 @@ class File(Group):
             self._determine_phony_dimensions()
 
     @property
-    def _resolves_dimensions_by_address(self):
+    def _can_resolve_dimensions_by_address(self):
         # the address of a deleted scale may be reused by another object in
         # writable files, and addresses are only available with h5py
         return self._backend == "h5py" and not self._writable
