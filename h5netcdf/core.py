@@ -425,7 +425,7 @@ class BaseVariable(BaseObject):
                 # If a dimension has attached more than one scale for some reason, then
                 # take the last one. This is in line with netcdf-c and netcdf4-python.
                 return tuple(
-                    self._parent._dimension_name_from_ref(ref[-1])
+                    self._parent._get_dimension_name_from_ref(ref[-1])
                     for ref in list(attrs.get("DIMENSION_LIST", []))
                 )
 
@@ -1612,7 +1612,7 @@ class Group(Mapping):
     def variables(self):
         return Frozen(self._variables)
 
-    def _dimension_name_from_ref(self, ref):
+    def _get_dimension_name_from_ref(self, ref):
         """Return the name of the dimension scale referenced by ``ref``.
 
         Looking up the name of a referenced object makes HDF5 search the file,

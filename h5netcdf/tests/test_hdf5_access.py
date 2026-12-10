@@ -217,5 +217,5 @@ def test_dimension_name_from_ref_for_h5py_created_scale(tmp_local_netcdf):
 
     with h5netcdf.File(tmp_local_netcdf, "r") as f:
         ref = f._h5file["foo"].attrs["DIMENSION_LIST"][0][-1]
-        assert f._dimension_name_from_ref(ref) == "x"
+        assert f._get_dimension_name_from_ref(ref) == "x"
         assert f["foo"].dimensions == ("x",)
