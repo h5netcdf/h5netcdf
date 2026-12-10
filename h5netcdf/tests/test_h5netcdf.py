@@ -3557,3 +3557,28 @@ def test_group_dimensions_classic(tmp_local_netcdf):
         with raises(CompatibilityError, match=r"Only one unlimited dimension allowed"):
             group.dimensions["z1"] = None
         assert list(group.dimensions) == ["y", "x", "z"]
+
+
+@pytest.mark.parametrize("value", ["", b"", np.array([], dtype="S1")])
+def test_empty_string_attribute_classic(tmp_local_netcdf, value):
+    import h5py
+    import netCDF4
+
+    with h5netcdf.File(tmp_local_netcdf, mode="w", format="NETCDF4_CLASSIC") as f:
+        f.attrs["empty"] = value
+        f.dimensions = {"x": 1}
+        v = f.create_variable("v", ("x",), "f4")
+        v.attrs["empty"] = value
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as f:
+        assert f.attrs["empty"] == b""
+        assert f["v"].attrs["empty"] == b""
+        # same layout as netCDF-C: scalar, size-1, null-terminated string
+        attr = f.attrs._h5attrs.get_id("empty")
+        assert attr.get_type().get_size() == 1
+        assert attr.get_type().get_strpad() == h5py.h5t.STR_NULLTERM
+        assert attr.get_space().get_simple_extent_type() == h5py.h5s.SCALAR
+
+    with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        assert ds.getncattr("empty") == ""
+        assert ds["v"].getncattr("empty") == ""

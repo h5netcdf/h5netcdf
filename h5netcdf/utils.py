@@ -190,7 +190,10 @@ def _create_string_attribute(gid, name, value):
 
     # create string type
     tid = h5py.h5t.C_S1.copy()
-    tid.set_size(len(value))
+    # HDF5 string types need a size of at least 1, netCDF-C writes "" this way
+    if len(value) == 0:
+        value = b""
+    tid.set_size(max(len(value), 1))
     tid.set_strpad(h5py.h5t.STR_NULLTERM)
     tid.set_cset(charset)
 
