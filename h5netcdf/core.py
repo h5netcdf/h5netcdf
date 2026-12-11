@@ -20,6 +20,7 @@ from .utils import (
     _create_enum_dataset,
     _create_enum_dataset_attribute,
     _create_string_attribute,
+    _readonly_cached_property,
 )
 
 try:
@@ -256,7 +257,7 @@ class BaseObject:
         """Return object name."""
         return self._h5ds.name
 
-    @property
+    @_readonly_cached_property
     def dtype(self):
         """Return NumPy dtype giving object’s dtype."""
         return self._h5ds.dtype
@@ -402,7 +403,9 @@ class BaseVariable(BaseObject):
         return super().name.replace("_nc4_non_coord_", "")
 
     def _lookup_dimensions(self):
-        attrs = self._h5ds.attrs
+        # opening the HDF5 dataset is costly, so do it only once
+        h5ds = self._h5ds
+        attrs = h5ds.attrs
         # coordinate variable and dimension, eg. 1D ("time") or 2D string variable
         if (
             "_Netcdf4Coordinates" in attrs
@@ -418,22 +421,22 @@ class BaseVariable(BaseObject):
         # extract hdf5 file references and get objects name
         if "DIMENSION_LIST" in attrs:
             # check if malformed variable and raise
-            if _unlabeled_dimension_mix(self._h5ds) == "labeled":
+            if _unlabeled_dimension_mix(h5ds) == "labeled":
                 # If a dimension has attached more than one scale for some reason, then
                 # take the last one. This is in line with netcdf-c and netcdf4-python.
                 return tuple(
-                    self._root._h5file[ref[-1]].name.split("/")[-1]
-                    for ref in list(self._h5ds.attrs.get("DIMENSION_LIST", []))
+                    self._parent._get_dimension_name_from_ref(ref[-1])
+                    for ref in list(attrs.get("DIMENSION_LIST", []))
                 )
 
         # need to use the h5ds name here to distinguish from collision dimensions
-        child_name = self._h5ds.name.split("/")[-1]
+        child_name = h5ds.name.split("/")[-1]
         if child_name in self._parent._all_dimensions:
             return (child_name,)
 
         dims = []
         phony_dims = defaultdict(int)
-        for axis, dim in enumerate(self._h5ds.dims):
+        for axis, dim in enumerate(h5ds.dims):
             if len(dim):
                 name = _name_from_dimension(dim)
             else:
@@ -447,7 +450,7 @@ class BaseVariable(BaseObject):
                     )
                 else:
                     # get current dimension
-                    dimsize = self._h5ds.shape[axis]
+                    dimsize = h5ds.shape[axis]
                     # get dimension names
                     dim_names = [
                         d.name
@@ -809,7 +812,7 @@ class BaseVariable(BaseObject):
 
 
 class Variable(BaseVariable):
-    @property
+    @_readonly_cached_property
     def chunks(self):
         if self.shape == ():
             # In HSDS, the layout can be chunked even for scalar datasets, but with only a single chunk.
@@ -818,19 +821,19 @@ class Variable(BaseVariable):
             return None
         return self._h5ds.chunks
 
-    @property
+    @_readonly_cached_property
     def compression(self):
         return self._h5ds.compression
 
-    @property
+    @_readonly_cached_property
     def compression_opts(self):
         return self._h5ds.compression_opts
 
-    @property
+    @_readonly_cached_property
     def fletcher32(self):
         return self._h5ds.fletcher32
 
-    @property
+    @_readonly_cached_property
     def shuffle(self):
         return self._h5ds.shuffle
 
@@ -1123,6 +1126,8 @@ class Group(Mapping):
         self._h5path = _join_h5paths(parent._h5path, name)
 
         self._dimensions = Dimensions(self)
+        # maps file addresses of this group's dimension scales to dimensions
+        self._dimensions_by_addr = {}
         self._enumtypes = _LazyObjectLookup(self, self._enumtype_cls)
         self._vltypes = _LazyObjectLookup(self, self._vltype_cls)
         self._cmptypes = _LazyObjectLookup(self, self._cmptype_cls)
@@ -1130,12 +1135,16 @@ class Group(Mapping):
         # this map keeps track of all dimensions
         if parent is self:
             self._all_dimensions = ChainMap(self._dimensions)
+            self._all_dimensions_by_addr = ChainMap(self._dimensions_by_addr)
             self._all_enumtypes = ChainMap(self._enumtypes)
             self._all_vltypes = ChainMap(self._vltypes)
             self._all_cmptypes = ChainMap(self._cmptypes)
 
         else:
             self._all_dimensions = parent._all_dimensions.new_child(self._dimensions)
+            self._all_dimensions_by_addr = parent._all_dimensions_by_addr.new_child(
+                self._dimensions_by_addr
+            )
             self._all_h5groups = parent._all_h5groups.new_child(self._h5group)
             self._all_enumtypes = parent._all_enumtypes.new_child(self._enumtypes)
             self._all_vltypes = parent._all_vltypes.new_child(self._vltypes)
@@ -1189,6 +1198,9 @@ class Group(Mapping):
                 if v.attrs.get("CLASS") == b"DIMENSION_SCALE":
                     # add dimension and retrieve size
                     self._dimensions.add(k)
+                    if self._root._can_resolve_dimensions_by_address:
+                        addr = self._root._h5py.h5o.get_info(v.id).addr
+                        self._dimensions_by_addr[addr] = self._dimensions[k]
                 else:
                     if self._root._phony_dims_mode is not None:
                         # check if malformed variable and raise
@@ -1600,6 +1612,23 @@ class Group(Mapping):
     def variables(self):
         return Frozen(self._variables)
 
+    def _get_dimension_name_from_ref(self, ref):
+        """Return the name of the dimension scale referenced by ``ref``.
+
+        Looking up the name of a referenced object makes HDF5 search the file,
+        so for read-only files scales are found by their address among the
+        dimensions of this group and its ancestors.
+        """
+        root = self._root
+        if root._can_resolve_dimensions_by_address:
+            h5py = root._h5py
+            addr = h5py.h5o.get_info(h5py.h5r.dereference(ref, root._h5file.id)).addr
+            dim = self._all_dimensions_by_addr.get(addr)
+            if dim is not None:
+                return dim._name
+        # scales outside the netCDF scope of this group, or writable files
+        return root._h5file[ref].name.split("/")[-1]
+
     def _add_usertype(self, h5type):
         """Add usertype to related usertype dict.
 
@@ -1967,6 +1996,12 @@ class File(Group):
         # mimics netcdf-c style naming
         if phony_dims == "sort":
             self._determine_phony_dimensions()
+
+    @property
+    def _can_resolve_dimensions_by_address(self):
+        # the address of a deleted scale may be reused by another object in
+        # writable files, and addresses are only available with h5py
+        return self._backend == "h5py" and not self._writable
 
     def _get_maximum_dimension_id(self):
         dimids = []
