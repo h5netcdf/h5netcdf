@@ -3582,3 +3582,31 @@ def test_empty_string_attribute_classic(tmp_local_netcdf, value):
     with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
         assert ds.getncattr("empty") == ""
         assert ds["v"].getncattr("empty") == ""
+
+
+def test_empty_string_attribute_classic_write_module(
+    tmp_local_netcdf, netcdf_write_module
+):
+    import h5py
+    import netCDF4
+
+    with netcdf_write_module.Dataset(
+        tmp_local_netcdf, "w", format="NETCDF4_CLASSIC"
+    ) as ds:
+        ds.setncattr("empty", "")
+        ds.createDimension("x", 1)
+        v = ds.createVariable("v", "f4", ("x",))
+        v.setncattr("empty", "")
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as f:
+        assert f.attrs["empty"] == b""
+        assert f["v"].attrs["empty"] == b""
+        # netCDF4 and h5netcdf.legacyapi write the same layout
+        attr = f.attrs._h5attrs.get_id("empty")
+        assert attr.get_type().get_size() == 1
+        assert attr.get_type().get_strpad() == h5py.h5t.STR_NULLTERM
+        assert attr.get_space().get_simple_extent_type() == h5py.h5s.SCALAR
+
+    with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        assert ds.getncattr("empty") == ""
+        assert ds["v"].getncattr("empty") == ""
