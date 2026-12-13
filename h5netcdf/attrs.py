@@ -33,30 +33,40 @@ class Attributes(MutableMapping):
         if key in _HIDDEN_ATTRS:
             raise KeyError(key)
 
-        # get original attribute via h5py low level api
-        # see https://github.com/h5py/h5py/issues/2045
         if self._h5py.__name__ == "h5py":
-            attr = self._h5attrs.get_id(key)
+            output = self._h5attrs[key]
+            # The stored string type is lost when h5py decodes an attribute,
+            # so get the original attribute via the h5py low level api, see
+            # https://github.com/h5py/h5py/issues/2045.
+            # Skip that second opening when the value shows the type already:
+            # numbers need no string handling, and h5py returns str only for
+            # variable-length strings.
+            if isinstance(output, str) or (
+                getattr(output, "dtype", None) is not None
+                and output.dtype.kind in "biufc"
+            ):
+                attr = output
+            else:
+                attr = self._h5attrs.get_id(key)
         # do similar for h5pyd
         elif self._h5py.__name__ == "h5pyd":
             attr = self._h5attrs._parent.id.db.getAttributeValue(
                 self._h5attrs._parent.id.uuid, key
             )
+            output = self._h5attrs[key]
         else:
             # pyfive backend
-            attr = self._h5attrs[key]
+            attr = output = self._h5attrs[key]
 
         # handle Empty types
-        if isinstance(self._h5attrs[key], self._h5py.Empty):
+        if isinstance(output, self._h5py.Empty):
             # see https://github.com/h5netcdf/h5netcdf/issues/94 for details
-            string_info = self._h5py.check_string_dtype(self._h5attrs[key].dtype)
+            string_info = self._h5py.check_string_dtype(output.dtype)
             if string_info and string_info.length == 1:
                 return b""
             # see https://github.com/h5netcdf/h5netcdf/issues/154 for details
             else:
                 return np.array([], dtype=attr.dtype)
-
-        output = self._h5attrs[key]
 
         # string decoding subtleties
         # vlen strings are already decoded -> only decode fixed length strings
