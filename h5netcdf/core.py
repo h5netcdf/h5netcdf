@@ -255,7 +255,14 @@ class BaseObject:
     @property
     def name(self):
         """Return object name."""
-        return self._h5ds.name
+        name = self._h5ds.name
+
+        from .legacyapi import Dataset
+
+        if isinstance(self._parent._root, Dataset) and len(name) > 1:
+            name = name.rsplit("/", 1)[-1]
+
+        return name
 
     @_readonly_cached_property
     def dtype(self):

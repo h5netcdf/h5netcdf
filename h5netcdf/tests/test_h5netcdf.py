@@ -2266,6 +2266,7 @@ def test_group_names(tmp_local_netcdf, local_backend):
             assert ds[name].name == name
 
 
+@requires_netCDF4
 def test_legacyapi_nested_group_dimensions_and_variables(
     tmp_local_netcdf, local_backend
 ):
@@ -2279,12 +2280,23 @@ def test_legacyapi_nested_group_dimensions_and_variables(
         v = grp.createVariable("v", "i4", ("t", "x"))
         v[:] = np.arange(6).reshape(2, 3)
 
+    with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        grp = ds["a"]["b"]
+        assert grp.name == "b"
+        assert len(grp.dimensions["x"]) == 3
+        assert grp.variables["v"].dimensions == ("t", "x")
+        np.testing.assert_array_equal(grp.variables["v"][:], np.arange(6).reshape(2, 3))
+        assert grp.variables["v"].name == "v"
+        assert grp.dimensions["x"].name == "x"
+
     with legacyapi.Dataset(tmp_local_netcdf, "r", backend=local_backend) as ds:
         grp = ds["a"]["b"]
         assert grp.name == "b"
         assert len(grp.dimensions["x"]) == 3
         assert grp.variables["v"].dimensions == ("t", "x")
         np.testing.assert_array_equal(grp.variables["v"][:], np.arange(6).reshape(2, 3))
+        assert grp.variables["v"].name == "v"
+        assert grp.dimensions["x"].name == "x"
 
     with legacyapi.Dataset(tmp_local_netcdf, "w") as ds:
         ds.createDimension("t", 2)
@@ -2294,9 +2306,13 @@ def test_legacyapi_nested_group_dimensions_and_variables(
         v[:] = np.arange(6).reshape(2, 3)
 
     with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
+        grp = ds["a"]["b"]
+        assert grp.name == "b"
         v = ds["a/b/v"]
         assert v.dimensions == ("t", "x")
         np.testing.assert_array_equal(v[:], np.arange(6).reshape(2, 3))
+        assert grp.variables["v"].name == "v"
+        assert grp.dimensions["x"].name == "x"
 
     # a top-level group with the same name must not be used instead
     with netCDF4.Dataset(tmp_local_netcdf, mode="w") as ds:
