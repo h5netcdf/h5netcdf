@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>legacyapi vs new API feature comparison &#8212; h5netcdf - 1.8.3</title>
+    <title>legacyapi vs new API feature comparison &#8212; h5netcdf - 1.9.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=65a0f8fc"></script>
+    <script src="_static/documentation_options.js?v=8e0e4d76"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -137,6 +137,10 @@
   
 
   
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
 </div>
 
     </header>
@@ -173,7 +177,7 @@
   
   
   
-    <p class="title logo__title">h5netcdf - 1.8.3</p>
+    <p class="title logo__title">h5netcdf - 1.9.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -414,7 +418,9 @@
 <button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
-
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
 </div></div>
       
     </div>
@@ -430,6 +436,14 @@
     <div id="print-main-content">
         <div id="jb-print-toc">
             
+            <div>
+                <h2> Contents </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#numeric-attributes-read-through-h5py">Numeric attributes read through h5py</a></li>
+</ul>
+            </nav>
         </div>
     </div>
 </div>
@@ -525,6 +539,12 @@ Dataset</p></td>
 </tbody>
 </table>
 </div>
+<section id="numeric-attributes-read-through-h5py">
+<h2>Numeric attributes read through h5py<a class="headerlink" href="#numeric-attributes-read-through-h5py" title="Link to this heading">#</a></h2>
+<p>With the h5py backend, h5netcdf stores a numeric scalar attribute and a
+one-element numeric sequence as the same on-disk representation, a one-element array. As a result, the original distinction between a scalar and a sequence is lost. When read through h5netcdf, either attributes is returned as scalar. When read directly through h5py, either is returned as an array with shape <code class="docutils literal notranslate"><span class="pre">(1,)</span></code>.
+This behavior is consistent with how netCDF4-Python and netCDF-C handle one-element numeric attributes.</p>
+</section>
 </section>
 
 
@@ -562,6 +582,23 @@ Dataset</p></td>
             </div>
             
             
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> Contents
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#numeric-attributes-read-through-h5py">Numeric attributes read through h5py</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
               
             
           </div>

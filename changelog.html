@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Change Log &#8212; h5netcdf - 1.8.3</title>
+    <title>Change Log &#8212; h5netcdf - 1.9.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=65a0f8fc"></script>
+    <script src="_static/documentation_options.js?v=8e0e4d76"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -172,7 +172,7 @@
   
   
   
-    <p class="title logo__title">h5netcdf - 1.8.3</p>
+    <p class="title logo__title">h5netcdf - 1.9.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -440,10 +440,18 @@
                   
   <section id="change-log">
 <h1>Change Log<a class="headerlink" href="#change-log" title="Link to this heading">#</a></h1>
+<p>Version 1.9.0 (December 14th, 2026):</p>
+<ul class="simple">
+<li><p>Stop adding <code class="docutils literal notranslate"><span class="pre">_Netcdf4Dimid</span></code> to regular variables when they are created. The attribute is now written only for dimension scales, matching <a class="reference external" href="https://github.com/Unidata/netcdf-c/pull/3483">latest netCDF-C behavior</a>. (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/342">PR342</a>) by <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
+<li><p>Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record. Legacy scalar writes accept a full slice (<code class="docutils literal notranslate"><span class="pre">[:]</span></code>) and raise <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> for integer indices. (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/340">GH340</a>, <a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/341">PR341</a>) by <a class="reference external" href="https://github.com/AryanRG">Aryan R. Ganjoo</a></p></li>
+<li><p>Improve metadata access performance for read-only files by caching variable and dimension properties, reducing repeated HDF5 lookups when resolving dimension scales, and optimizing attribute reads. (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/195">GH195</a>), (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/326">PR326</a>) by <a class="reference external" href="https://github.com/mraspaud">Martin Raspaud</a></p></li>
+<li><p>Fix writing empty string attributes in <code class="docutils literal notranslate"><span class="pre">NETCDF4_CLASSIC</span></code> format, which failed with <code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">Size</span> <span class="pre">must</span> <span class="pre">be</span> <span class="pre">positive</span></code>. They are now written like netCDF-C does (size-1 null-terminated string) (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/347">GH347</a>, <a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/349">PR349</a>) by <a class="reference external" href="https://github.com/marco8154">Marco Heite</a></p></li>
+<li><p>Fix legacy API access to dimensions and variables in groups nested two or more levels deep, which failed with <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> or silently read and wrote the same-named object of a top-level group, because the short group name was used as HDF5 path, fix legacy API object names to return basenames for <code class="docutils literal notranslate"><span class="pre">BaseObject</span></code> (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/346">GH346</a>, <a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/348">PR348</a>) by <a class="reference external" href="https://github.com/marco8154">Marco Heite</a></p></li>
+</ul>
 <p>Version 1.8.3 (November 11th, 2026):</p>
 <ul class="simple">
 <li><p>Fix HDF 1.10 compatibility CI run, which broke with ubuntu-26.04, use GCC 13 in CI (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/336">PR336</a>) by <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
-<li><p>Fix reading scalar HDF5 object and region reference attributes (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/203">GH203</a>), (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/327">PR327</a>) by <a class="reference external" href="https://github.com/loaff123">loaff123</a></p></li>
+<li><p>Fix reading scalar HDF5 object and region reference attributes (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/203">GH203</a>), (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/327">PR327</a>) by <a class="reference external" href="https://github.com/loaff123">Siyan Zhao</a></p></li>
 <li><p>MNT: use hashes for actions in CI, change to PyPI trusted publishing (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/337">PR337</a>) by <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
 </ul>
 <p>Version 1.8.2 (October 27th, 2026):</p>
@@ -470,7 +478,7 @@ By <a class="reference external" href="https://github.com/zequihg50">Ezequiel Ci
 By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
 <li><p>Fix h5py3 hdf5 1.10 CI run (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/303">PR303</a>).
 By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
-<li><p>Support pyfive as an alternative backend ({pull}`273`).
+<li><p>Support pyfive as an alternative backend (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/273">PR273</a>).
 By <a class="reference external" href="https://github.com/bnlawrence">Bryan Lawrence</a>, <a class="reference external" href="https://github.com/davidhassell">David Hassell</a>, <a class="reference external" href="https://github.com/valeriupredoi">Valeriu Predoi</a>, <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a> and <a class="reference external" href="https://github.com/shoyer">Stephan Hoyer</a></p></li>
 <li><p>Add support for <code class="docutils literal notranslate"><span class="pre">filters()</span></code> for <code class="docutils literal notranslate"><span class="pre">Variables</span></code> to match netCDF4 python API.
 By <a class="reference external" href="https://github.com/hmaarrfk">Mark Harfouche</a>.</p></li>
@@ -496,13 +504,8 @@ By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühl
 By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a></p></li>
 <li><p>Create ENUM with low level API to keep order-by-value, add h5dump based tests (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/285">PR285</a>).
 By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a> and <a class="reference external" href="https://github.com/huard">David Huard</a></p></li>
-<li><p>Fix interoperability issues between netcdf4/h5netcdf, namely resizing variables using partial slices,</p></li>
-</ul>
-<dl class="simple">
-<dt>creating string attributes with NULLTERM, proper attachment of _Netcdf4Coordinates and _Netcdf4Dimid as well as special string type fillvalues (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/286">PR286</a>).</dt><dd><p>By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a> and <a class="reference external" href="https://github.com/huard">David Huard</a></p>
-</dd>
-</dl>
-<ul class="simple">
+<li><p>Fix interoperability issues between netcdf4/h5netcdf, namely resizing variables using partial slices, creating string attributes with <code class="docutils literal notranslate"><span class="pre">NULLTERM</span></code>, proper attachment of <code class="docutils literal notranslate"><span class="pre">_Netcdf4Coordinates</span></code> and <code class="docutils literal notranslate"><span class="pre">_Netcdf4Dimid</span></code> as well as special string type fillvalues (<a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/286">PR286</a>).
+By <a class="reference external" href="https://github.com/kmuehlbauer">Kai Mühlbauer</a> and <a class="reference external" href="https://github.com/huard">David Huard</a></p></li>
 <li><p>Add the <cite>format</cite> argument to <cite>h5netcdf.File</cite> and support for the <cite>NETCDF4_CLASSIC</cite> format (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/280">GH280</a>, <a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/283">PR283</a>).
 By <a class="reference external" href="https://github.com/huard">David Huard</a></p></li>
 <li><p>Do not return padded arrays for slices larger than variable shape (<a class="extlink-issue reference external" href="https://github.com/h5netcdf/h5netcdf/issues/287">GH287</a>, <a class="extlink-pull reference external" href="https://github.com/h5netcdf/h5netcdf/pull/288">PR288</a>).

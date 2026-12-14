@@ -12,7 +12,8 @@ Contributors
 
 - `Aleksandar Jelenak <https://github.com/ajelenak>`_
 - `Anthony Mercer <https://github.com/antonsoo>`_
-- `Bas Couwenberg <https://github.com/sebastic>`_.
+- `Aryan R. Ganjoo <https://github.com/AryanRG>`_
+- `Bas Couwenberg <https://github.com/sebastic>`_
 - `Brett Naul <https://github.com/bnaul>`_
 - `Bryan Lawrence <https://github.com/bnlawrence>`_
 - `David Hassell <https://github.com/davidhassell>`_
@@ -22,10 +23,12 @@ Contributors
 - `Ezequiel Cimadevilla Alvarez <https://github.com/zequihg50>`_
 - `Frédéric Laliberté <https://github.com/laliberte>`_
 - `Ghislain Vaillant <https://github.com/ghisvail>`_
+- `Himanshu Agrawal <https://github.com/Himanshuagrawal4>`_
 - `John Readey <https://github.com/jreadey>`_
 - `Jonas Grönberg <https://github.com/JonasGronberg>`_
 - `Kurt Schwehr <https://github.com/schwehr>`_
 - `Lion Krischer <https://github.com/krischer>`_
+- `Marco Heite <https://github.com/marco8154>`_
 - `Mark Harfouche <https://github.com/hmaarrfk>`_
 - `Martin Raspaud <https://github.com/mraspaud>`_
 - `Pierre Augier <https://github.com/paugier>`_
@@ -33,6 +36,8 @@ Contributors
 - `Ramiz <https://github.com/rmz-oz>`_
 - `Ryan Grout <https://github.com/groutr>`_
 - `Scott Henderson <https://github.com/scottyhq>`_
+- `Sgt_Sinky <https://github.com/Sinkleberg>`_
+- `Siyan Zhao <https://github.com/loaff123>`_
 - `Thomas Kluyver <https://github.com/takluyver>`_
 - `Tom Augspurger <https://github.com/TomAugspurger>`_
 - `Valeriu Predoi <https://github.com/valeriupredoi>`_
@@ -119,7 +124,7 @@ Other resources
 
 netCDF4-python quirks:
 
-- ``_Netcdf4Dimid`` gets attached to all data variables if a 2D coordinate variable is created  and any variable is written/file is reopened for append, see `issue 1104`_
+- ``_Netcdf4Dimid`` has been attached to all data variables if a 2D coordinate variable is created  and any variable is written/file is reopened for append, see `issue 1104`_, resolved by `pull 3483`_
 - unlimited variable dimensions are reported as current size of the dimension scale, even if the variable's underlying ``DATASPACE`` dimension is smaller (eg. 0)
 
 .. _HDF5 Dimension Scales: https://www.unidata.ucar.edu/blogs/developer/en/entry/dimensions_scales
@@ -130,3 +135,4 @@ netCDF4-python quirks:
 .. _NetCDF-4 performance: https://www.researchgate.net/publication/330347054_2A5_NETCDF-4_PERFORMANCE_IMPROVEMENTS_OPENING_COMPLEX_DATA_FILES
 .. _String **NULLTERM**  vs. **NULLPAD**: https://github.com/PyTables/PyTables/issues/264
 .. _issue 1104: https://github.com/Unidata/netcdf4-python/issues/1104
+.. _pull 3483: https://github.com/Unidata/netcdf-c/pull/3483

@@ -45,3 +45,10 @@ differences which are outlined in the following table.
 | track order         | |cross|                 | |check|        | File/Group       |
 |                     |                         |                | Dataset          |
 +---------------------+-------------------------+----------------+------------------+
+
+Numeric attributes read through h5py
+------------------------------------
+
+With the h5py backend, h5netcdf stores a numeric scalar attribute and a
+one-element numeric sequence as the same on-disk representation, a one-element array. As a result, the original distinction between a scalar and a sequence is lost. When read through h5netcdf, either attributes is returned as scalar. When read directly through h5py, either is returned as an array with shape ``(1,)``. 
+This behavior is consistent with how netCDF4-Python and netCDF-C handle one-element numeric attributes.

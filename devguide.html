@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Developers Guide &#8212; h5netcdf - 1.8.3</title>
+    <title>Developers Guide &#8212; h5netcdf - 1.9.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=65a0f8fc"></script>
+    <script src="_static/documentation_options.js?v=8e0e4d76"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -177,7 +177,7 @@
   
   
   
-    <p class="title logo__title">h5netcdf - 1.8.3</p>
+    <p class="title logo__title">h5netcdf - 1.9.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -473,7 +473,8 @@
 <ul class="simple">
 <li><p><a class="reference external" href="https://github.com/ajelenak">Aleksandar Jelenak</a></p></li>
 <li><p><a class="reference external" href="https://github.com/antonsoo">Anthony Mercer</a></p></li>
-<li><p><a class="reference external" href="https://github.com/sebastic">Bas Couwenberg</a>.</p></li>
+<li><p><a class="reference external" href="https://github.com/AryanRG">Aryan R. Ganjoo</a></p></li>
+<li><p><a class="reference external" href="https://github.com/sebastic">Bas Couwenberg</a></p></li>
 <li><p><a class="reference external" href="https://github.com/bnaul">Brett Naul</a></p></li>
 <li><p><a class="reference external" href="https://github.com/bnlawrence">Bryan Lawrence</a></p></li>
 <li><p><a class="reference external" href="https://github.com/davidhassell">David Hassell</a></p></li>
@@ -483,10 +484,12 @@
 <li><p><a class="reference external" href="https://github.com/zequihg50">Ezequiel Cimadevilla Alvarez</a></p></li>
 <li><p><a class="reference external" href="https://github.com/laliberte">Frédéric Laliberté</a></p></li>
 <li><p><a class="reference external" href="https://github.com/ghisvail">Ghislain Vaillant</a></p></li>
+<li><p><a class="reference external" href="https://github.com/Himanshuagrawal4">Himanshu Agrawal</a></p></li>
 <li><p><a class="reference external" href="https://github.com/jreadey">John Readey</a></p></li>
 <li><p><a class="reference external" href="https://github.com/JonasGronberg">Jonas Grönberg</a></p></li>
 <li><p><a class="reference external" href="https://github.com/schwehr">Kurt Schwehr</a></p></li>
 <li><p><a class="reference external" href="https://github.com/krischer">Lion Krischer</a></p></li>
+<li><p><a class="reference external" href="https://github.com/marco8154">Marco Heite</a></p></li>
 <li><p><a class="reference external" href="https://github.com/hmaarrfk">Mark Harfouche</a></p></li>
 <li><p><a class="reference external" href="https://github.com/mraspaud">Martin Raspaud</a></p></li>
 <li><p><a class="reference external" href="https://github.com/paugier">Pierre Augier</a></p></li>
@@ -494,6 +497,8 @@
 <li><p><a class="reference external" href="https://github.com/rmz-oz">Ramiz</a></p></li>
 <li><p><a class="reference external" href="https://github.com/groutr">Ryan Grout</a></p></li>
 <li><p><a class="reference external" href="https://github.com/scottyhq">Scott Henderson</a></p></li>
+<li><p><a class="reference external" href="https://github.com/Sinkleberg">Sgt_Sinky</a></p></li>
+<li><p><a class="reference external" href="https://github.com/loaff123">Siyan Zhao</a></p></li>
 <li><p><a class="reference external" href="https://github.com/takluyver">Thomas Kluyver</a></p></li>
 <li><p><a class="reference external" href="https://github.com/TomAugspurger">Tom Augspurger</a></p></li>
 <li><p><a class="reference external" href="https://github.com/valeriupredoi">Valeriu Predoi</a></p></li>
@@ -580,7 +585,7 @@ should be hardcoded to maintain operation also in non-rendered format.</p>
 </ul>
 <p>netCDF4-python quirks:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">_Netcdf4Dimid</span></code> gets attached to all data variables if a 2D coordinate variable is created  and any variable is written/file is reopened for append, see <a class="reference external" href="https://github.com/Unidata/netcdf4-python/issues/1104">issue 1104</a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_Netcdf4Dimid</span></code> has been attached to all data variables if a 2D coordinate variable is created  and any variable is written/file is reopened for append, see <a class="reference external" href="https://github.com/Unidata/netcdf4-python/issues/1104">issue 1104</a>, resolved by <a class="reference external" href="https://github.com/Unidata/netcdf-c/pull/3483">pull 3483</a></p></li>
 <li><p>unlimited variable dimensions are reported as current size of the dimension scale, even if the variable’s underlying <code class="docutils literal notranslate"><span class="pre">DATASPACE</span></code> dimension is smaller (eg. 0)</p></li>
 </ul>
 </section>
