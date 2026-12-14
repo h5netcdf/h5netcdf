@@ -7,6 +7,7 @@ Development version (unreleased):
 - Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record. Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices. (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
 - Improve metadata access performance for read-only files by caching variable and dimension properties, reducing repeated HDF5 lookups when resolving dimension scales, and optimizing attribute reads. (:issue:`195`), (:pull:`326`) by `Martin Raspaud <https://github.com/mraspaud>`_
 - Fix writing empty string attributes in ``NETCDF4_CLASSIC`` format, which failed with ``ValueError: Size must be positive``. They are now written like netCDF-C does (size-1 null-terminated string) (:issue:`347`, :pull:`349`) by `Marco <https://github.com/marco8154>`_
+- Fix legacy API access to dimensions and variables in groups nested two or more levels deep, which failed with ``KeyError`` or silently read and wrote the same-named object of a top-level group, because the short group name was used as HDF5 path, fix legacy API object names to return basenames for ``BaseObject`` (:issue:`346`, :pull:`348`) by `Marco <https://github.com/marco8154>`_
 
 Version 1.8.3 (November 11th, 2026):
 

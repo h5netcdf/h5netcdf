@@ -95,7 +95,7 @@ class Dimension:
         self._parent_ref = weakref.ref(parent)
         self._phony = phony
         self._root_ref = weakref.ref(parent._root)
-        self._h5path = _join_h5paths(parent.name, name)
+        self._h5path = _join_h5paths(parent._h5path, name)
         self._name = name
         self._size = 0 if size is None else size
 

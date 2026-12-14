@@ -232,7 +232,7 @@ class BaseObject:
     def __init__(self, parent, name):
         self._parent_ref = weakref.ref(parent)
         self._root_ref = weakref.ref(parent._root)
-        self._h5path = _join_h5paths(parent.name, name)
+        self._h5path = _join_h5paths(parent._h5path, name)
 
     @property
     def _parent(self):
@@ -255,7 +255,14 @@ class BaseObject:
     @property
     def name(self):
         """Return object name."""
-        return self._h5ds.name
+        name = self._h5ds.name
+
+        from .legacyapi import Dataset
+
+        if isinstance(self._parent._root, Dataset) and len(name) > 1:
+            name = name.rsplit("/", 1)[-1]
+
+        return name
 
     @_readonly_cached_property
     def dtype(self):
