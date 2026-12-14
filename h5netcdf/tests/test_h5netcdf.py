@@ -3559,6 +3559,8 @@ def test_group_dimensions_classic(tmp_local_netcdf):
         assert list(group.dimensions) == ["y", "x", "z"]
 
 
+@requires_h5py
+@requires_netCDF4
 @pytest.mark.parametrize("value", ["", b"", np.array([], dtype="S1")])
 def test_empty_string_attribute_classic(tmp_local_netcdf, value):
     import h5py
@@ -3584,6 +3586,8 @@ def test_empty_string_attribute_classic(tmp_local_netcdf, value):
         assert ds["v"].getncattr("empty") == ""
 
 
+@requires_h5py
+@requires_netCDF4
 def test_empty_string_attribute_classic_write_module(
     tmp_local_netcdf, netcdf_write_module
 ):
