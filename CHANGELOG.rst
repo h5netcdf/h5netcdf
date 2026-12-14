@@ -1,18 +1,18 @@
 Change Log
 ----------
 
-Development version (unreleased):
+Version 1.9.0 (December 14th, 2026):
 
-- Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching latest netCDF-C behavior (https://github.com/Unidata/netcdf-c/pull/3483). (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
-- Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record. Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices. (:issue:`340`, :pull:`341`) by `AryanRG <https://github.com/AryanRG>`_
+- Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching `latest netCDF-C behavior <https://github.com/Unidata/netcdf-c/pull/3483>`_. (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
+- Fix legacy API writes with negative indices on unlimited dimensions, which were dropped or written to the wrong record. Legacy scalar writes accept a full slice (``[:]``) and raise ``IndexError`` for integer indices. (:issue:`340`, :pull:`341`) by `Aryan R. Ganjoo <https://github.com/AryanRG>`_
 - Improve metadata access performance for read-only files by caching variable and dimension properties, reducing repeated HDF5 lookups when resolving dimension scales, and optimizing attribute reads. (:issue:`195`), (:pull:`326`) by `Martin Raspaud <https://github.com/mraspaud>`_
-- Fix writing empty string attributes in ``NETCDF4_CLASSIC`` format, which failed with ``ValueError: Size must be positive``. They are now written like netCDF-C does (size-1 null-terminated string) (:issue:`347`, :pull:`349`) by `Marco <https://github.com/marco8154>`_
-- Fix legacy API access to dimensions and variables in groups nested two or more levels deep, which failed with ``KeyError`` or silently read and wrote the same-named object of a top-level group, because the short group name was used as HDF5 path, fix legacy API object names to return basenames for ``BaseObject`` (:issue:`346`, :pull:`348`) by `Marco <https://github.com/marco8154>`_
+- Fix writing empty string attributes in ``NETCDF4_CLASSIC`` format, which failed with ``ValueError: Size must be positive``. They are now written like netCDF-C does (size-1 null-terminated string) (:issue:`347`, :pull:`349`) by `Marco Heite <https://github.com/marco8154>`_
+- Fix legacy API access to dimensions and variables in groups nested two or more levels deep, which failed with ``KeyError`` or silently read and wrote the same-named object of a top-level group, because the short group name was used as HDF5 path, fix legacy API object names to return basenames for ``BaseObject`` (:issue:`346`, :pull:`348`) by `Marco Heite <https://github.com/marco8154>`_
 
 Version 1.8.3 (November 11th, 2026):
 
 - Fix HDF 1.10 compatibility CI run, which broke with ubuntu-26.04, use GCC 13 in CI (:pull:`336`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
-- Fix reading scalar HDF5 object and region reference attributes (:issue:`203`), (:pull:`327`) by `loaff123 <https://github.com/loaff123>`_
+- Fix reading scalar HDF5 object and region reference attributes (:issue:`203`), (:pull:`327`) by `Siyan Zhao <https://github.com/loaff123>`_
 - MNT: use hashes for actions in CI, change to PyPI trusted publishing (:pull:`337`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
 
 Version 1.8.2 (October 27th, 2026):
@@ -39,7 +39,7 @@ Version 1.8.0 (January 16st, 2026):
   By `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
 - Fix h5py3 hdf5 1.10 CI run (:pull:`303`).
   By `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
-- Support pyfive as an alternative backend ({pull}`273`).
+- Support pyfive as an alternative backend (:pull:`273`).
   By `Bryan Lawrence <https://github.com/bnlawrence>`_, `David Hassell
   <https://github.com/davidhassell>`_, `Valeriu Predoi
   <https://github.com/valeriupredoi>`_, `Kai Mühlbauer <https://github.com/kmuehlbauer>`_ and `Stephan Hoyer <https://github.com/shoyer>`_
@@ -68,8 +68,7 @@ Version 1.7.0 (October 15th, 2025):
   By `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
 - Create ENUM with low level API to keep order-by-value, add h5dump based tests (:pull:`285`).
   By `Kai Mühlbauer <https://github.com/kmuehlbauer>`_ and `David Huard <https://github.com/huard>`_
-- Fix interoperability issues between netcdf4/h5netcdf, namely resizing variables using partial slices,
-creating string attributes with NULLTERM, proper attachment of _Netcdf4Coordinates and _Netcdf4Dimid as well as special string type fillvalues (:pull:`286`).
+- Fix interoperability issues between netcdf4/h5netcdf, namely resizing variables using partial slices, creating string attributes with ``NULLTERM``, proper attachment of ``_Netcdf4Coordinates`` and ``_Netcdf4Dimid`` as well as special string type fillvalues (:pull:`286`).
   By `Kai Mühlbauer <https://github.com/kmuehlbauer>`_ and `David Huard <https://github.com/huard>`_
 - Add the `format` argument to `h5netcdf.File` and support for the `NETCDF4_CLASSIC` format (:issue:`280`, :pull:`283`).
   By `David Huard <https://github.com/huard>`_
