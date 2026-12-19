@@ -2124,6 +2124,18 @@ def test_negative_index_write_unlimited(
         np.testing.assert_array_equal(variable[:], expected)
 
 
+@pytest.mark.parametrize("start, batch", [(2, [10]), (2, [10, 11]), (4, [])])
+def test_append_open_ended_slice(tmp_local_netcdf, netcdf_write_module, start, batch):
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        time = ds.createVariable("time", "i4", ("time",))
+        time[:] = [0, 1]
+        time[start:] = batch
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf) as ds:
+        np.testing.assert_array_equal(ds["time"][:], [0, 1, *batch])
+
+
 @pytest.mark.parametrize("value", [9, [9]])
 def test_negative_index_write_empty_unlimited_dimension(
     tmp_local_netcdf, netcdf_write_module, value
