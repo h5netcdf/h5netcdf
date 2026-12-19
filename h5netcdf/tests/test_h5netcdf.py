@@ -2136,6 +2136,20 @@ def test_append_open_ended_slice(tmp_local_netcdf, netcdf_write_module, start, b
         np.testing.assert_array_equal(ds["time"][:], [0, 1, *batch])
 
 
+def test_open_ended_slice_with_gap(tmp_local_netcdf, netcdf_write_module):
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        time = ds.createVariable("time", "i4", ("time",), fill_value=-1)
+        time[:] = [0, 1]
+        time[4:] = [10, 11]
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf) as ds:
+        time = ds["time"]
+        if netcdf_write_module.__name__ == "netCDF4":
+            time.set_auto_mask(False)
+        np.testing.assert_array_equal(time[:], [0, 1, -1, -1, 10, 11])
+
+
 @pytest.mark.parametrize("value", [9, [9]])
 def test_negative_index_write_empty_unlimited_dimension(
     tmp_local_netcdf, netcdf_write_module, value
