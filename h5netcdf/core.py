@@ -1,5 +1,6 @@
 # For details on how netCDF4 builds on HDF5:
 # https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html#netcdf_4_spec
+import operator
 import os
 import warnings
 import weakref
@@ -524,7 +525,12 @@ class BaseVariable(BaseObject):
                     if v is None:
                         v = np.asarray(value)
                     if v.ndim == self.ndim:
-                        new_max = max(v.shape[i], self._h5ds.shape[i])
+                        extent = v.shape[i]
+                        # A nonempty write to [start:] ends at start + length.
+                        start = key[i].start
+                        if extent and start is not None and key[i].step in (None, 1):
+                            extent += operator.index(start)
+                        new_max = max(extent, self._h5ds.shape[i])
                     elif v.ndim == 0:
                         # for scalar values we take the current dimension size
                         # (check in all dimensions)
