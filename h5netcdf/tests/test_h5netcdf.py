@@ -3703,3 +3703,45 @@ def test_empty_string_attribute_classic_write_module(
     with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
         assert ds.getncattr("empty") == ""
         assert ds["v"].getncattr("empty") == ""
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        (1, np.array([b"w", b"x", b"y", b"z"])),
+        (-1, np.array([b"w", b"x", b"y", b"z"])),
+        ((1, 2), b"w"),
+        ((slice(None), 0), np.array([b"w", b"x", b"y"])),
+        ((slice(1, None), slice(2, None)), b"q"),
+    ],
+)
+def test_classic_write_slice_of_char_variable(
+    tmp_local_netcdf, netcdf_write_module, key, value
+):
+    expected = np.array([list("abcd"), list("efgh"), list("ijkl")], "S1")
+    with netcdf_write_module.Dataset(
+        tmp_local_netcdf, "w", format="NETCDF4_CLASSIC"
+    ) as ds:
+        ds.createDimension("t", 3)
+        ds.createDimension("n", 4)
+        variable = ds.createVariable("v", "S1", ("t", "n"))
+        variable[:] = expected
+        variable[key] = value
+    expected[key] = value
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf) as ds:
+        variable = ds.variables["v"]
+        if netcdf_write_module.__name__ == "netCDF4":
+            variable.set_auto_chartostring(False)
+            variable.set_auto_mask(False)
+        np.testing.assert_array_equal(variable[:], expected)
+
+
+def test_classic_write_whole_strings_to_char_variable(tmp_local_netcdf):
+    with h5netcdf.File(tmp_local_netcdf, "w", format="NETCDF4_CLASSIC") as ds:
+        ds.dimensions = {"t": 3, "n": 4}
+        variable = ds.create_variable("v", ("t", "n"), dtype="S1")
+        variable[:] = np.array([b"abcd", b"efgh", b"ijkl"], "S4")
+        variable[1] = b"wxyz"
+        expected = np.array([list("abcd"), list("wxyz"), list("ijkl")], "S1")
+        np.testing.assert_array_equal(variable[:], expected)
