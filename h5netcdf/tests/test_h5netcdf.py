@@ -3703,3 +3703,23 @@ def test_empty_string_attribute_classic_write_module(
     with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
         assert ds.getncattr("empty") == ""
         assert ds["v"].getncattr("empty") == ""
+
+
+def test_enum_variable_storage_options(tmp_local_netcdf):
+    with h5netcdf.File(tmp_local_netcdf, "w") as ds:
+        ds.dimensions = {"x": 3, "t": None}
+        enum = ds.create_enumtype("u1", "color", {"red": 0, "green": 1, "blue": 2})
+        ds.create_variable(
+            "v", ("x",), dtype=enum, data=np.array([2, 1, 2]), compression="gzip"
+        )
+        ds.create_variable("u", ("t",), dtype=enum, fillvalue=0)
+        ds.resize_dimension("t", 2)
+        ds["u"][:] = [1, 2]
+
+    netCDF4 = pytest.importorskip("netCDF4")
+    with netCDF4.Dataset(tmp_local_netcdf) as ds:
+        ds.set_auto_mask(False)
+        assert ds["v"][:].tolist() == [2, 1, 2]
+        assert ds["v"].filters()["zlib"]
+        assert ds["u"][:].tolist() == [1, 2]
+        assert ds["u"].datatype.enum_dict == {"red": 0, "green": 1, "blue": 2}
