@@ -795,6 +795,8 @@ class BaseVariable(BaseObject):
             ):
                 # h5py expects np.ndarray
                 value = np.asanyarray(value)
+                if value.dtype.kind == "U":
+                    value = value.astype("S")
                 # the file type is used as memory type, because h5py's conversion
                 # to size-1 null-terminated strings would drop the character
                 selection = h5py._hl.selections.select(

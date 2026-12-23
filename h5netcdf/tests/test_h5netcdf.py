@@ -3729,19 +3729,25 @@ def test_classic_write_slice_of_char_variable(
         variable[key] = value
     expected[key] = value
 
-    with netcdf_write_module.Dataset(tmp_local_netcdf) as ds:
-        variable = ds.variables["v"]
-        if netcdf_write_module.__name__ == "netCDF4":
-            variable.set_auto_chartostring(False)
-            variable.set_auto_mask(False)
-        np.testing.assert_array_equal(variable[:], expected)
+    with legacyapi.Dataset(tmp_local_netcdf) as ds:
+        np.testing.assert_array_equal(ds["v"][:], expected)
+
+    if has_netCDF4:
+        import netCDF4
+
+        with netCDF4.Dataset(tmp_local_netcdf) as ds:
+            ds.set_auto_chartostring(False)
+            ds.set_auto_mask(False)
+            np.testing.assert_array_equal(ds["v"][:], expected)
 
 
-def test_classic_write_whole_strings_to_char_variable(tmp_local_netcdf):
+@pytest.mark.parametrize("dtype", ["S4", "U4"])
+@pytest.mark.parametrize("value", [b"wxyz", "wxyz"])
+def test_classic_write_whole_strings_to_char_variable(tmp_local_netcdf, dtype, value):
     with h5netcdf.File(tmp_local_netcdf, "w", format="NETCDF4_CLASSIC") as ds:
         ds.dimensions = {"t": 3, "n": 4}
         variable = ds.create_variable("v", ("t", "n"), dtype="S1")
-        variable[:] = np.array([b"abcd", b"efgh", b"ijkl"], "S4")
-        variable[1] = b"wxyz"
+        variable[:] = np.array(["abcd", "efgh", "ijkl"], dtype)
+        variable[1] = value
         expected = np.array([list("abcd"), list("wxyz"), list("ijkl")], "S1")
         np.testing.assert_array_equal(variable[:], expected)
