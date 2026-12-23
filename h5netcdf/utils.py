@@ -100,36 +100,6 @@ def _create_classic_string_dataset(gid, name, value, shape, chunks):
         did.write(h5py.h5s.ALL, h5py.h5s.ALL, value, mtype=did.get_type())
 
 
-def _create_enum_dataset(group, name, shape, enum_type, fillvalue=None):
-    """Create a dataset with a transient enum dtype.
-
-    Parameters
-    ----------
-    group : h5netcdf.Group
-    name : str
-        dataset name
-    shape : tuple
-        dataset shape
-    enum_type : h5netcdf.EnumType
-
-    Keyword arguments
-    -----------------
-    fillvalue : optional scalar fill value
-    """
-    import h5py
-
-    # copy from existing committed type
-    enum_tid = enum_type._h5ds.id.copy()
-    space = h5py.h5s.create_simple(shape)
-
-    dcpl = h5py.h5p.create(h5py.h5p.DATASET_CREATE)
-    if fillvalue is not None:
-        dcpl.set_fill_value(np.array(fillvalue, dtype=enum_type.dtype))
-
-    h5py.h5d.create(group._h5group.id, name.encode("ascii"), enum_tid, space, dcpl=dcpl)
-    enum_tid.close()
-
-
 def _create_enum_dataset_attribute(ds, name, value, enum_type):
     """Create an enum attribute at the dataset.
 
