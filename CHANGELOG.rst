@@ -3,6 +3,7 @@ Change Log
 
 Development version (unreleased):
 
+- Fix writing to a slice of a character variable in ``NETCDF4_CLASSIC`` files. The indexing key was ignored, so the value was written from the start of the variable and the other records were lost. (:issue:`354`) by `prabaljainn <https://github.com/prabaljainn>`_
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 
 Version 1.9.0 (December 14th, 2026):

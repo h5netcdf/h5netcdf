@@ -795,8 +795,28 @@ class BaseVariable(BaseObject):
             ):
                 # h5py expects np.ndarray
                 value = np.asanyarray(value)
+                if value.dtype.kind == "U":
+                    value = value.astype("S")
+                # the file type is used as memory type, because h5py's conversion
+                # to size-1 null-terminated strings would drop the character
+                selection = h5py._hl.selections.select(
+                    self._h5ds.shape, key, self._h5ds
+                )
+                size = selection.nselect * self._h5ds.dtype.itemsize
+                if value.dtype.kind == "S" and value.nbytes == size:
+                    # longer strings which fill the selection, like b"abcd"
+                    value = np.frombuffer(value.tobytes(), self._h5ds.dtype)
+                else:
+                    value = np.asanyarray(value, dtype=self._h5ds.dtype)
+                if value.size == selection.nselect:
+                    value = value.reshape(selection.mshape)
+                else:
+                    value = np.broadcast_to(value, selection.mshape)
                 self._h5ds.id.write(
-                    h5py.h5s.ALL, h5py.h5s.ALL, value, mtype=self._h5ds.id.get_type()
+                    h5py.h5s.create_simple(selection.mshape),
+                    selection.id,
+                    np.ascontiguousarray(value),
+                    mtype=self._h5ds.id.get_type(),
                 )
             else:
                 self._h5ds[key] = value
