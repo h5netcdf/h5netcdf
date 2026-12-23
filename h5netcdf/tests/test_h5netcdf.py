@@ -3732,6 +3732,9 @@ def test_enum_variable_storage_options(tmp_local_netcdf):
 def test_enum_variable_storage_options_legacyapi(
     tmp_local_netcdf, netcdf_write_module, fill_value
 ):
+    if fill_value is None and netcdf_write_module.__name__ == "netCDF4":
+        pytest.skip("default fill value of enums depends on the netcdf-c version")
+
     with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
         ds.createDimension("x", 5)
         ds.createDimension("t", None)
