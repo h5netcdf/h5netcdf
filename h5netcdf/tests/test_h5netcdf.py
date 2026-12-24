@@ -3703,3 +3703,33 @@ def test_empty_string_attribute_classic_write_module(
     with netCDF4.Dataset(tmp_local_netcdf, "r") as ds:
         assert ds.getncattr("empty") == ""
         assert ds["v"].getncattr("empty") == ""
+
+
+@requires_h5py
+@pytest.mark.parametrize("format", ["NETCDF4", "NETCDF4_CLASSIC"])
+@pytest.mark.parametrize("name", ["scalar", "/scalar"])
+@pytest.mark.parametrize("dtype,value", [("f4", 2.5), ("i4", -12)])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_scalar_creation_root_path(
+    tmp_local_netcdf, format, name, dtype, value, legacy
+):
+    cls = legacyapi.Dataset if legacy else h5netcdf.File
+    with cls(tmp_local_netcdf, "w", format=format) as f:
+        if legacy:
+            var = f.createVariable(name, dtype, (), fill_value=-99)
+        else:
+            var = f.create_variable(name, (), dtype=dtype, fillvalue=-99)
+        assert var.shape == ()
+        var[()] = value
+        assert f["scalar"][()] == value
+        assert tuple(f.dimensions) == ()
+    with h5netcdf.File(tmp_local_netcdf, "r") as f:
+        assert f["scalar"].shape == ()
+        assert f["scalar"][()] == value
+    if has_netCDF4:
+        import netCDF4
+
+        with netCDF4.Dataset(tmp_local_netcdf, "r") as f:
+            assert f.data_model == format
+            assert f["scalar"].shape == ()
+            assert f["scalar"][()] == value

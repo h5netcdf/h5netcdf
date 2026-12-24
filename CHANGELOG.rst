@@ -3,6 +3,8 @@ Change Log
 
 Development version (unreleased):
 
+- Allow scalar variables to be created using absolute root paths in ``NETCDF4_CLASSIC`` files, consistently with relative names. (:issue:`358`)
+
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 
 Version 1.9.0 (December 14th, 2026):
