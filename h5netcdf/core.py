@@ -741,8 +741,8 @@ class BaseVariable(BaseObject):
                 fillvalue = b""
             if decode and isinstance(fillvalue, bytes):
                 fillvalue = fillvalue.decode("utf-8")
-        elif self._backend == "h5pyd" and not isinstance(fillvalue, np.ndarray):
-            # the same for other variable-length types
+        elif self._backend != "pyfive" and not isinstance(fillvalue, np.ndarray):
+            # h5py returns None and h5pyd 0 for other variable-length types
             base = self._root._h5py.check_vlen_dtype(self._h5ds.dtype)
             if base is not None:
                 fillvalue = np.empty(0, dtype=base)

@@ -2127,18 +2127,24 @@ def test_padded_read_of_non_numeric_variables(tmp_local_netcdf, api, key, name):
         ds.createVariable("char_fill", "S1", ("time", "x"), fill_value=b"*")[:2] = chars
         dtype = np.dtype([("number", "f4"), ("text", "S1", (4,))])
         ctype = ds.createCompoundType(dtype, "compound_t")
-        ds.createVariable("compound", ctype, ("time",))[:2] = np.array(
-            [(1, b"ab"), (2, b"cde")], ctype.dtype_view
-        )
+        records = np.array([(1, b"ab"), (2, b"cde")], ctype.dtype_view)
+        ds.createVariable("compound", ctype, ("time",))[:2] = records
         vltype = ds.createVLType("i4", "vlen_t")
         variable = ds.createVariable("vlen", vltype, ("time",))
         variable[0] = np.array([1, 2], "i4")
         variable[1] = np.array([3], "i4")
 
-    with netCDF4.Dataset(tmp_local_netcdf) as ds:
-        ds.set_auto_mask(False)
-        # some netCDF4 versions return only fillvalues for lists and masks
-        expected = ds[name][:][key]
+    # netCDF4 1.5.8 crashes when it reads the unwritten compound records
+    if name == "compound":
+        expected = np.zeros(5, records.dtype)
+        expected[:2] = records
+    elif name == "vlen":
+        expected = np.empty(5, object)
+        expected[:] = [np.array(v, "i4") for v in ([1, 2], [3], [], [], [])]
+    else:
+        expected = np.full((5, 2), b"*" if name == "char_fill" else b"", "S1")
+        expected[:2] = chars
+    expected = expected[key]
 
     with api(tmp_local_netcdf, "r", backend="h5py") as ds:
         assert ds[name].shape[0] == 5
@@ -2250,6 +2256,24 @@ def test_axis_order_of_padded_variables(
 
     with h5netcdf.File(tmp_local_netcdf, "r") as ds:
         np.testing.assert_array_equal(ds["v"][key], expected)
+
+
+@requires_h5py
+def test_padded_read_of_vlen_without_fillvalue(tmp_local_netcdf):
+    """Unwritten records are empty arrays if the file defines no fillvalue."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = ds._h5py.vlen_dtype(np.dtype("i4"))
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array([1, 2], "i4")
+        dataset.dims[0].attach_scale(group["time"])
+
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        result = ds["v"][:]
+        assert [list(record) for record in result] == [[1, 2], [], []]
+        assert ds["v"][2].dtype == np.dtype("i4")
 
 
 @requires_netCDF4
