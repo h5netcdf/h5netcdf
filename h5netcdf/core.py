@@ -526,9 +526,14 @@ class BaseVariable(BaseObject):
                         v = np.asarray(value)
                     if v.ndim == self.ndim:
                         extent = v.shape[i]
-                        # A nonempty write to [start:] ends at start + length.
-                        start = key[i].start
-                        if extent and start is not None and key[i].step in (None, 1):
+                        # A write to [start:] ends at start + length. For
+                        # one record the same holds with any positive stride.
+                        start, step = key[i].start, key[i].step
+                        if (
+                            extent
+                            and start is not None
+                            and (step in (None, 1) or (extent == 1 and step > 0))
+                        ):
                             extent += operator.index(start)
                         new_max = max(extent, self._h5ds.shape[i])
                     elif v.ndim == 0:
@@ -542,7 +547,11 @@ class BaseVariable(BaseObject):
                     else:
                         raise IndexError("shape of data does not conform to slice")
                 else:
-                    new_max = max(key[i].stop, self._h5ds.shape[i])
+                    # The exclusive stop can lie beyond the last selected record
+                    # for a strided slice. Empty writes must not grow the dataset.
+                    records = range(*key[i].indices(key[i].stop))
+                    extent = records[-1] + 1 if records else 0
+                    new_max = max(extent, self._h5ds.shape[i])
                 new_shape += (new_max,)
             else:
                 new_shape += (self._parent._all_dimensions[dim].size,)

@@ -3,6 +3,8 @@ Change Log
 
 Development version (unreleased):
 
+- Fix strided and empty writes to unlimited dimensions in the legacy API that added extra fill records or silently dropped a single appended value. By `cheezeeerd <https://github.com/cheezeeerd>`_
+
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 
 Version 1.9.0 (December 14th, 2026):
