@@ -79,8 +79,8 @@ def _transform_1d_boolean_indexers(key):
     )
 
 
-def _expanded_indexer(key, ndim, shape=None, allow_growth=False):
-    """Expand indexing key to tuple with length equal the number of dimensions."""
+def _expand_ellipsis(key, ndim):
+    """Expand key to a tuple with one indexer per dimension, keeping integers."""
     # ToDo: restructure this routine to gain more performance
     # short circuit, if we have only slice
     if key is tuple and all(isinstance(k, slice) for k in key):
@@ -114,7 +114,12 @@ def _expanded_indexer(key, ndim, shape=None, allow_growth=False):
     # slices to build resulting key
     k1 = slice(ellipsis)
     k2 = slice(len_key, None) if ellipsis is None else slice(ellipsis + 1, None)
-    key = key[k1] + res_dims + key[k2]
+    return key[k1] + res_dims + key[k2]
+
+
+def _expanded_indexer(key, ndim, shape=None, allow_growth=False):
+    """Expand indexing key to tuple with length equal the number of dimensions."""
+    key = _expand_ellipsis(key, ndim)
 
     # convert remaining integer indices to slices, checking bounds if shape given
     # Keep scalar indexers intact for validation by the backend.
@@ -131,6 +136,18 @@ def _int_to_slice(k, size=None, allow_growth=False):
         raise IndexError(f"index {k} is out of bounds for axis with size {size}")
     # slice(-1, 0) would be empty, so -1 needs an open stop
     return slice(k, None if k == -1 else k + 1)
+
+
+def _index_by_axis(data, key):
+    """Index a NumPy array like an HDF5 dataset, separately along each axis.
+
+    NumPy would move the axis of a list to the front if an integer is given, too.
+    """
+    key = _expand_ellipsis(key, data.ndim)
+    # start with the last axis, as integers remove theirs
+    for axis in reversed(range(len(key))):
+        data = data[(slice(None),) * axis + (key[axis],)]
+    return data
 
 
 def _parse_backend(path, mode, backend, **kwargs):
@@ -660,9 +677,11 @@ class BaseVariable(BaseObject):
     def _get_padding(self, key):
         """Return padding if needed, defaults to False."""
         padding = False
-        if self.dtype != str and self.dtype.kind in ["f", "i", "u"]:
+        # field names do not select along a dimension, empty datasets have no shape
+        if self._h5ds.shape is not None and not any(
+            isinstance(k, str) for k in np.index_exp[key]
+        ):
             key0 = _expanded_indexer(key, self.ndim)
-            key0 = _transform_1d_boolean_indexers(key0)
             # extract max shape of key vs hdf5-shape
             h5ds_shape = self._h5ds.shape
             shape = self.shape
@@ -673,7 +692,10 @@ class BaseVariable(BaseObject):
             def _get_max_index(k):
                 # Return the maximum index for ndarray, list, slice, or int,
                 # handling empty arrays/lists safely
-                if isinstance(k, np.ndarray):
+                if isinstance(k, (np.ndarray, list)) and np.asarray(k).dtype == bool:
+                    # a mask covers the full dimension
+                    return None
+                elif isinstance(k, np.ndarray):
                     if k.size == 0 or k.min() < 0:
                         return None
                     return k.max() + 1
@@ -709,6 +731,38 @@ class BaseVariable(BaseObject):
                 padding = [(0, s) for s in sdiff]
         return padding
 
+    def _get_padded(self, h5ds, padding, decode=False):
+        """Read the whole dataset and pad it with the fillvalue."""
+        fillvalue = self._h5ds.fillvalue
+        string_info = self._root._h5py.check_string_dtype(self._h5ds.dtype)
+        if string_info and string_info.length is None:
+            # h5pyd returns 0 if no fillvalue is defined
+            if not isinstance(fillvalue, (bytes, str)):
+                fillvalue = b""
+            if decode and isinstance(fillvalue, bytes):
+                fillvalue = fillvalue.decode("utf-8")
+        elif self._backend == "h5pyd" and not isinstance(fillvalue, np.ndarray):
+            # the same for other variable-length types
+            base = self._root._h5py.check_vlen_dtype(self._h5ds.dtype)
+            if base is not None:
+                fillvalue = np.empty(0, dtype=base)
+
+        data = h5ds[...]
+        # The zero-dimensional array keeps the fillvalue of a variable-length
+        # type, which is an array itself, in one piece.
+        fill = np.zeros((), dtype=data.dtype)
+        # pyfive and h5pyd return 0 if no fillvalue is defined, which would be
+        # stored as b"0" in fixed-length strings
+        if data.dtype.kind not in "SV" or not isinstance(fillvalue, (int, np.integer)):
+            fill[()] = fillvalue
+        padded = np.empty(
+            [size + after for size, (_, after) in zip(data.shape, padding)],
+            dtype=data.dtype,
+        )
+        padded[...] = fill
+        padded[tuple(slice(size) for size in data.shape)] = data
+        return padded
+
     def __array__(self, *args, **kwargs):
         return self._h5ds.__array__(*args, **kwargs)
 
@@ -725,37 +779,27 @@ class BaseVariable(BaseObject):
                 if version.parse("3.0.0") <= h5py_version < version.parse("3.7.0"):
                     key = _transform_1d_boolean_indexers(key)
 
+        h5ds = self._h5ds
+        decode = False
         if getattr(self._root, "decode_vlen_strings", False):
-            string_info = self._root._h5py.check_string_dtype(self._h5ds.dtype)
-            if string_info and string_info.length is None:
-                if self._backend == "pyfive":
-                    # pyfive backend has already dealt with strings
-                    return self._h5ds[key]
-                else:
-                    return self._h5ds.asstr()[key]
-
-        # get padding
-        padding = self._get_padding(key)
+            string_info = self._root._h5py.check_string_dtype(h5ds.dtype)
+            decode = bool(string_info and string_info.length is None)
+            # pyfive backend has already dealt with strings
+            if decode and self._backend != "pyfive":
+                h5ds = h5ds.asstr()
 
         # apply padding with fillvalue (both api)
-        if padding:
-            fv = self.dtype.type(self._h5ds.fillvalue)
-            h5ds = np.pad(
-                self._h5ds,
-                pad_width=padding,
-                mode="constant",
-                constant_values=fv,
-            )
+        if padding := self._get_padding(key):
+            data = _index_by_axis(self._get_padded(h5ds, padding, decode), key)
         else:
-            h5ds = self._h5ds
+            data = h5ds[key]
 
         if (
             isinstance(self.datatype, CompoundType)
             and (view := self.datatype.dtype_view) is not None
         ):
-            return h5ds[key].view(view)
-        else:
-            return h5ds[key]
+            return data.view(view)
+        return data
 
     def __setitem__(self, key, value):
         from .legacyapi import Dataset
