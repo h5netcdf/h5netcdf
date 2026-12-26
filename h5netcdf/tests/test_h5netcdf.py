@@ -2136,6 +2136,34 @@ def test_append_open_ended_slice(tmp_local_netcdf, netcdf_write_module, start, b
         np.testing.assert_array_equal(ds["time"][:], [0, 1, *batch])
 
 
+@pytest.mark.parametrize(
+    "key, values, expected",
+    [
+        (slice(2, 6, 2), [10, 11], [0, 1, 10, -1, 11]),
+        (slice(3, None, 2), [10], [0, 1, -1, 10]),
+        (slice(None, 6, 4), [10, 11], [10, 1, -1, -1, 11]),
+        (slice(4, 4), [], [0, 1]),
+        (slice(5, 4), [], [0, 1]),
+    ],
+)
+def test_strided_and_empty_slice_unlimited_extent(
+    tmp_local_netcdf, netcdf_write_module, key, values, expected
+):
+    """Only the last record actually written can extend an unlimited dimension."""
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        time = ds.createVariable("time", "i4", ("time",), fill_value=-1)
+        time[:] = [0, 1]
+        time[key] = values
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf) as ds:
+        time = ds["time"]
+        if netcdf_write_module.__name__ == "netCDF4":
+            time.set_auto_mask(False)
+        assert len(ds.dimensions["time"]) == len(expected)
+        np.testing.assert_array_equal(time[:], expected)
+
+
 def test_open_ended_slice_with_gap(tmp_local_netcdf, netcdf_write_module):
     with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
         ds.createDimension("time", None)
