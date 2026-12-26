@@ -2276,6 +2276,50 @@ def test_padded_read_of_vlen_without_fillvalue(tmp_local_netcdf):
         assert ds["v"][2].dtype == np.dtype("i4")
 
 
+@requires_h5py
+@pytest.mark.parametrize("valid", [True, False])
+def test_padded_read_of_vlen_with_fillvalue(tmp_local_netcdf, valid):
+    """The fillvalue is read from the attribute, h5py can't read the HDF5 one."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = ds._h5py.vlen_dtype(np.dtype("i4"))
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array([1, 2], "i4")
+        dataset.dims[0].attach_scale(group["time"])
+        if valid:
+            fillvalue = np.empty(1, dtype=dtype)
+            fillvalue[0] = np.array([7, 8, 9], "i4")
+            dataset.attrs.create("_FillValue", fillvalue, dtype=dtype)
+        else:
+            dataset.attrs["_FillValue"] = np.int32(7)
+
+    expected = [7, 8, 9] if valid else []
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        result = ds["v"][:]
+        assert [list(record) for record in result] == [[1, 2], expected, expected]
+        assert list(ds["v"][2]) == expected
+
+
+@requires_h5py
+def test_padded_read_of_compound_with_string(tmp_local_netcdf):
+    """Compounds with a variable-length member also use the attribute."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = np.dtype([("n", "i4"), ("s", ds._h5py.string_dtype())])
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array((1, "a"), dtype)
+        dataset.dims[0].attach_scale(group["time"])
+        fillvalue = np.array([(5, "fill")], dtype)
+        dataset.attrs.create("_FillValue", fillvalue, dtype=dtype)
+
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        assert ds["v"][:].tolist() == [(1, b"a"), (5, b"fill"), (5, b"fill")]
+
+
 @requires_netCDF4
 @requires_h5py
 def test_two_lists_on_padded_variables(tmp_local_netcdf):

@@ -731,10 +731,29 @@ class BaseVariable(BaseObject):
                 padding = [(0, s) for s in sdiff]
         return padding
 
+    def _get_object_fillvalue(self):
+        """Return the fillvalue of a type with variable-length data.
+
+        h5py returns freed memory for a defined fillvalue of these types, so it
+        is read from the attribute.
+        """
+        attr = self._h5ds.attrs.get("_FillValue")
+        dtype = self._h5ds.dtype
+        if isinstance(attr, np.ndarray) and attr.size and attr.dtype == dtype:
+            return attr.flat[0]
+        defined = self._h5ds.id.get_create_plist().fill_value_defined()
+        if defined == self._root._h5py.h5d.FILL_VALUE_USER_DEFINED:
+            return np.zeros((), dtype=dtype)[()]
+        return self._h5ds.fillvalue
+
     def _get_padded(self, h5ds, padding, decode=False):
         """Read the whole dataset and pad it with the fillvalue."""
-        fillvalue = self._h5ds.fillvalue
-        string_info = self._root._h5py.check_string_dtype(self._h5ds.dtype)
+        dtype = self._h5ds.dtype
+        string_info = self._root._h5py.check_string_dtype(dtype)
+        if self._backend == "h5py" and string_info is None and dtype.hasobject:
+            fillvalue = self._get_object_fillvalue()
+        else:
+            fillvalue = self._h5ds.fillvalue
         if string_info and string_info.length is None:
             # h5pyd returns 0 if no fillvalue is defined
             if not isinstance(fillvalue, (bytes, str)):
@@ -743,7 +762,7 @@ class BaseVariable(BaseObject):
                 fillvalue = fillvalue.decode("utf-8")
         elif self._backend != "pyfive" and not isinstance(fillvalue, np.ndarray):
             # h5py returns None and h5pyd 0 for other variable-length types
-            base = self._root._h5py.check_vlen_dtype(self._h5ds.dtype)
+            base = self._root._h5py.check_vlen_dtype(dtype)
             if base is not None:
                 fillvalue = np.empty(0, dtype=base)
 
