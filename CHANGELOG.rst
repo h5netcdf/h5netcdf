@@ -3,6 +3,7 @@ Change Log
 
 Development version (unreleased):
 
+- Pad variables of all types with the fillvalue up to the current size of an unlimited dimension on read. String, character, compound and variable-length variables were returned too short or raised ``IndexError``. For padded variables, keep the order of the dimensions if an integer is combined with a list, select along each dimension if the key has two lists, and accept boolean masks. By `mislam09 <https://github.com/mislam09>`_
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 
 Version 1.9.0 (December 14th, 2026):

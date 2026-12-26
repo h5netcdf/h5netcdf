@@ -2098,6 +2098,245 @@ def test_negative_indexing_of_padded_variables(tmp_local_netcdf, api, key):
         np.testing.assert_array_equal(ds["sensor"][key], expected)
 
 
+_PADDED_READ_KEYS = [
+    slice(None),
+    slice(1, 4),
+    slice(None, 2),
+    0,
+    -1,
+    [0, 3],
+    np.array([True, False, False, True, False]),
+]
+
+
+@requires_netCDF4
+@requires_h5py
+@pytest.mark.parametrize("api", [h5netcdf.File, legacyapi.Dataset])
+@pytest.mark.parametrize("key", _PADDED_READ_KEYS)
+@pytest.mark.parametrize("name", ["char", "char_fill", "compound", "vlen"])
+def test_padded_read_of_non_numeric_variables(tmp_local_netcdf, api, key, name):
+    """Unwritten records are returned as fillvalue for all types."""
+    import netCDF4
+
+    with netCDF4.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        ds.createDimension("x", 2)
+        ds.createVariable("time", "i8", ("time",))[:] = np.arange(5)
+        chars = np.array([[b"a", b"b"], [b"c", b"d"]], "S1")
+        ds.createVariable("char", "S1", ("time", "x"))[:2] = chars
+        ds.createVariable("char_fill", "S1", ("time", "x"), fill_value=b"*")[:2] = chars
+        dtype = np.dtype([("number", "f4"), ("text", "S1", (4,))])
+        ctype = ds.createCompoundType(dtype, "compound_t")
+        records = np.array([(1, b"ab"), (2, b"cde")], ctype.dtype_view)
+        ds.createVariable("compound", ctype, ("time",))[:2] = records
+        vltype = ds.createVLType("i4", "vlen_t")
+        variable = ds.createVariable("vlen", vltype, ("time",))
+        variable[0] = np.array([1, 2], "i4")
+        variable[1] = np.array([3], "i4")
+
+    # netCDF4 1.5.8 crashes when it reads the unwritten compound records
+    if name == "compound":
+        expected = np.zeros(5, records.dtype)
+        expected[:2] = records
+    elif name == "vlen":
+        expected = np.empty(5, object)
+        expected[:] = [np.array(v, "i4") for v in ([1, 2], [3], [], [], [])]
+    else:
+        expected = np.full((5, 2), b"*" if name == "char_fill" else b"", "S1")
+        expected[:2] = chars
+    expected = expected[key]
+
+    with api(tmp_local_netcdf, "r", backend="h5py") as ds:
+        assert ds[name].shape[0] == 5
+        result = ds[name][key]
+        assert np.shape(result) == np.shape(expected)
+        if name == "vlen" and expected.dtype == object:
+            for res, exp in zip(result, expected):
+                np.testing.assert_array_equal(res, exp)
+        else:
+            np.testing.assert_array_equal(result, expected)
+
+
+@requires_netCDF4
+@pytest.mark.parametrize("backend", ["h5py", "pyfive"])
+@pytest.mark.parametrize("decode", [True, False])
+@pytest.mark.parametrize("fillvalue", [None, "missé"])
+@pytest.mark.parametrize("key", _PADDED_READ_KEYS)
+def test_padded_read_of_string_variables(
+    tmp_local_netcdf, backend, decode, fillvalue, key
+):
+    """Unwritten records of string variables are returned as fillvalue."""
+    import netCDF4
+
+    pytest.importorskip(backend)
+
+    with netCDF4.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        ds.createVariable("time", "i8", ("time",))[:] = np.arange(5)
+        variable = ds.createVariable("text", str, ("time",), fill_value=fillvalue)
+        variable[:2] = np.array(["ä", "b"], dtype=object)
+
+    fill = fillvalue or ""
+    expected = np.array(["ä", "b", fill, fill, fill], dtype=object)
+    if not decode and backend == "h5py":
+        # pyfive always returns decoded strings
+        expected = np.array([v.encode() for v in expected], dtype=object)
+
+    with h5netcdf.File(
+        tmp_local_netcdf, "r", backend=backend, decode_vlen_strings=decode
+    ) as ds:
+        assert ds["text"].shape == (5,)
+        result = ds["text"][key]
+        assert np.shape(result) == np.shape(expected[key])
+        np.testing.assert_array_equal(result, expected[key])
+
+    if decode:
+        with legacyapi.Dataset(tmp_local_netcdf, "r", backend=backend) as ds:
+            np.testing.assert_array_equal(ds["text"][key], expected[key])
+
+
+@requires_h5py
+@pytest.mark.parametrize("backend", ["h5py", "pyfive"])
+@pytest.mark.parametrize(
+    "dtype", ["S1", "S4", "V4", [("number", "i4"), ("text", "S2")]]
+)
+def test_padded_read_without_fillvalue(tmp_local_netcdf, backend, dtype):
+    """Unwritten records are zero bytes if the file defines no fillvalue."""
+    pytest.importorskip(backend)
+    dtype = np.dtype(dtype)
+    expected = np.zeros(5, dtype)
+    expected[:2] = np.frombuffer(b"a" * 2 * dtype.itemsize, dtype)
+
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 5)
+        group = ds._h5group
+        dataset = group.create_dataset("v", (2,), dtype, maxshape=(None,), chunks=True)
+        dataset[:] = expected[:2]
+        dataset.dims[0].attach_scale(group["time"])
+
+    with h5netcdf.File(tmp_local_netcdf, "r", backend=backend) as ds:
+        assert ds["v"].shape == (5,)
+        result = ds["v"][:]
+        assert result.dtype == dtype
+        assert result.tobytes() == expected.tobytes()
+        assert ds["v"][3].tobytes() == expected[3].tobytes()
+
+
+@pytest.mark.parametrize(
+    "key, shape",
+    [
+        ((3, slice(None), [0, 1]), (3, 2)),
+        (([0, 3], slice(None), 1), (2, 3)),
+        ((slice(None), 1, [0, 3]), (4, 2)),
+        ((..., [0, 1]), (4, 3, 2)),
+    ],
+)
+def test_axis_order_of_padded_variables(
+    tmp_local_netcdf, netcdf_write_module, key, shape
+):
+    """Combining an integer and a list keeps the order of the dimensions."""
+    values = np.full((4, 3, 4), -1.0)
+    values[:2] = np.arange(24).reshape(2, 3, 4)
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        ds.createDimension("y", 3)
+        ds.createDimension("x", 4)
+        ds.createVariable("time", "i8", ("time",))[:] = np.arange(4)
+        variable = ds.createVariable("v", "f8", ("time", "y", "x"), fill_value=-1)
+        variable[:2] = values[:2]
+
+    # select along each dimension on its own
+    expected = values
+    for axis in (2, 1, 0):
+        index = (key if key[0] is not Ellipsis else (slice(None),) * 2 + key[1:])[axis]
+        expected = expected[(slice(None),) * axis + (index,)]
+    assert expected.shape == shape
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as ds:
+        np.testing.assert_array_equal(ds["v"][key], expected)
+
+
+@requires_h5py
+def test_padded_read_of_vlen_without_fillvalue(tmp_local_netcdf):
+    """Unwritten records are empty arrays if the file defines no fillvalue."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = ds._h5py.vlen_dtype(np.dtype("i4"))
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array([1, 2], "i4")
+        dataset.dims[0].attach_scale(group["time"])
+
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        result = ds["v"][:]
+        assert [list(record) for record in result] == [[1, 2], [], []]
+        assert ds["v"][2].dtype == np.dtype("i4")
+
+
+@requires_h5py
+@pytest.mark.parametrize("valid", [True, False])
+def test_padded_read_of_vlen_with_fillvalue(tmp_local_netcdf, valid):
+    """The fillvalue is read from the attribute, h5py can't read the HDF5 one."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = ds._h5py.vlen_dtype(np.dtype("i4"))
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array([1, 2], "i4")
+        dataset.dims[0].attach_scale(group["time"])
+        if valid:
+            fillvalue = np.empty(1, dtype=dtype)
+            fillvalue[0] = np.array([7, 8, 9], "i4")
+            dataset.attrs.create("_FillValue", fillvalue, dtype=dtype)
+        else:
+            dataset.attrs["_FillValue"] = np.int32(7)
+
+    expected = [7, 8, 9] if valid else []
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        result = ds["v"][:]
+        assert [list(record) for record in result] == [[1, 2], expected, expected]
+        assert list(ds["v"][2]) == expected
+
+
+@requires_h5py
+def test_padded_read_of_compound_with_string(tmp_local_netcdf):
+    """Compounds with a variable-length member also use the attribute."""
+    with h5netcdf.File(tmp_local_netcdf, "w", invalid_netcdf=True) as ds:
+        ds.dimensions["time"] = None
+        ds.resize_dimension("time", 3)
+        group = ds._h5group
+        dtype = np.dtype([("n", "i4"), ("s", ds._h5py.string_dtype())])
+        dataset = group.create_dataset("v", (1,), dtype, maxshape=(None,), chunks=True)
+        dataset[0] = np.array((1, "a"), dtype)
+        dataset.dims[0].attach_scale(group["time"])
+        fillvalue = np.array([(5, "fill")], dtype)
+        dataset.attrs.create("_FillValue", fillvalue, dtype=dtype)
+
+    with h5netcdf.File(tmp_local_netcdf, "r", backend="h5py") as ds:
+        assert ds["v"][:].tolist() == [(1, b"a"), (5, b"fill"), (5, b"fill")]
+
+
+@requires_netCDF4
+@requires_h5py
+def test_two_lists_on_padded_variables(tmp_local_netcdf):
+    """Two lists select along each dimension, like in netCDF4-python."""
+    import netCDF4
+
+    with netCDF4.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", None)
+        ds.createDimension("x", 3)
+        ds.createVariable("time", "i8", ("time",))[:] = np.arange(4)
+        variable = ds.createVariable("v", "i4", ("time", "x"), fill_value=-1)
+        variable[:2] = [[0, 1, 2], [3, 4, 5]]
+
+    with h5netcdf.File(tmp_local_netcdf, "r") as ds:
+        np.testing.assert_array_equal(ds["v"][[0, 3], [1, 2]], [[1, 2], [-1, -1]])
+
+
 @pytest.mark.parametrize(
     "key, expected",
     [
