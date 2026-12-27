@@ -1366,15 +1366,10 @@ class Group(Mapping):
                 self._root.invalid_netcdf,
             )
 
-        # maybe create new dimensions depending on data
+        # Infer missing dimensions from data, including for coordinate variables.
         if data is not None:
             for d, s in zip(dimensions, data.shape):
-                # create new dimensions only ever if
-                #  - they are not known via parent-groups
-                #  - they are given in dimensions
-                #  - it's not a coordinate variable, they will get special handling later
-                if d not in self._all_dimensions and d in dimensions and d is not name:
-                    # calls _create_dimension
+                if d not in self._all_dimensions:
                     self.dimensions[d] = s
 
         # coordinate variable

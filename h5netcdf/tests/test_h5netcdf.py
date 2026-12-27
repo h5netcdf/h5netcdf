@@ -1172,6 +1172,44 @@ def test_failed_read_open_and_clean_delete(tmpdir, local_backend):
             obj.close()
 
 
+@pytest.mark.parametrize("shared_name", [True, False])
+def test_infer_coordinate_dimension(tmp_local_netcdf, shared_name):
+    name = "time"
+    dim = name if shared_name else "".join(("ti", "me"))
+    assert (dim is name) == shared_name
+
+    with h5netcdf.File(tmp_local_netcdf, "w") as f:
+        time = f.create_variable(name, (dim,), data=[0, 1, 2])
+        assert f.dimensions["time"].size == 3
+        assert time.dimensions == ("time",)
+        np.testing.assert_array_equal(time[:], [0, 1, 2])
+
+
+@requires_h5py
+def test_inferred_coordinate_roundtrip(tmp_local_netcdf, netcdf_read_module):
+    import h5py
+
+    data = np.arange(6).reshape(3, 2)
+    with h5netcdf.File(tmp_local_netcdf, "w") as f:
+        f.create_variable("time", ("time",), data=[0, 1, 2])
+        f.create_variable("/obs/temperature", ("time", "site"), data=data)
+
+    with h5py.File(tmp_local_netcdf, "r") as f:
+        assert f["time"].is_scale
+        assert f["obs/temperature"].dims[0][0] == f["time"]
+
+    reader = getattr(netcdf_read_module, "Dataset", None) or netcdf_read_module.File
+    with reader(tmp_local_netcdf, "r") as f:
+        obs = f.groups["obs"]
+        assert len(f.dimensions["time"]) == 3
+        assert f["time"].dimensions == ("time",)
+        assert set(obs.dimensions) == {"site"}
+        assert len(obs.dimensions["site"]) == 2
+        assert obs["temperature"].dimensions == ("time", "site")
+        np.testing.assert_array_equal(f["time"][:], [0, 1, 2])
+        np.testing.assert_array_equal(obs["temperature"][:], data)
+
+
 def test_create_variable_matching_saved_dimension(
     write_backend, read_backend, tmp_backend_netcdf
 ):

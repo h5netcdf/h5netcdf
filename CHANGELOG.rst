@@ -3,6 +3,7 @@ Change Log
 
 Development version (unreleased):
 
+- Fix a ``KeyError`` when ``create_variable`` infers a coordinate dimension from data and the variable and dimension names are the same string object. By `SleepyBeethoven <https://github.com/SleepyBeethoven>`_
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 
 Version 1.9.0 (December 14th, 2026):
