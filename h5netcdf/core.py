@@ -439,7 +439,9 @@ class BaseVariable(BaseObject):
 
         # need to use the h5ds name here to distinguish from collision dimensions
         child_name = h5ds.name.split("/")[-1]
-        if child_name in self._parent._all_dimensions:
+        # a variable is only its own dimension scale within its own group, a
+        # variable named like a dimension of a parent group is unrelated to it
+        if child_name in self._parent._dimensions:
             return (child_name,)
 
         dims = []
