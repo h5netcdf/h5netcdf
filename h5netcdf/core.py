@@ -1546,11 +1546,6 @@ class Group(Mapping):
             if fillvalue is None and isinstance(self._parent._root, Dataset):
                 fillvalue = _get_default_fillvalue(dtype)
 
-            if self._root._format == "NETCDF4_CLASSIC" and len(dimensions) == 0:
-                raise CompatibilityError(
-                    "NETCDF4_CLASSIC format does not allow variables without dimensions."
-                )
-
             return self._root.create_variable(
                 name[1:],
                 dimensions,
