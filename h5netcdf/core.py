@@ -505,7 +505,10 @@ class BaseVariable(BaseObject):
         for i, dim in enumerate(self.dimensions):
             # is unlimited dimensions (check in all dimensions)
             if self._parent._all_dimensions[dim].isunlimited():
-                if any(b is not None and b < 0 for b in (key[i].start, key[i].stop)):
+                # range objects have start and stop and are sized like slices below
+                if not isinstance(key[i], (slice, range)):
+                    new_max = self._get_size_for_index_array(key, v, i)
+                elif any(b is not None and b < 0 for b in (key[i].start, key[i].stop)):
                     # negative positions count from the end of the shared
                     # dimension, so extend the variable to the dimension size
                     new_max = max(
@@ -555,6 +558,44 @@ class BaseVariable(BaseObject):
         # increase variable size if shape is changing
         if self._h5ds.shape != new_shape:
             self._h5ds.resize(new_shape)
+
+    def _get_size_for_index_array(self, key, value, axis):
+        """Size needed along unlimited ``axis`` to write an integer index array.
+
+        The index array is checked here, before anything is resized.
+        """
+        size = self._h5ds.shape[axis]
+        index = np.asarray(key[axis])
+        if index.size == 0 or index.ndim != 1 or index.dtype.kind not in "iu":
+            # nothing to grow, h5py reports unsupported indexers itself
+            return size
+
+        if sum(not isinstance(k, slice) for k in key) > 1:
+            raise TypeError("Only one indexing array is allowed per write")
+        if (
+            self._root._format == "NETCDF4_CLASSIC"
+            and self.dtype.kind in ["S", "U"]
+            and self._root._h5py.__name__ == "h5py"
+        ):
+            # the low-level write for these variables ignores the key
+            raise TypeError("Index arrays are not supported for CLASSIC characters")
+
+        dimsize = max(self._parent._all_dimensions[self.dimensions[axis]].size, size)
+        positions = np.array([k + dimsize if k < 0 else k for k in index.tolist()])
+        if index.min() < 0:
+            # negative indices count from the end of the shared dimension
+            # and cannot be combined with growing it
+            if positions.min() < 0 or positions.max() >= dimsize:
+                raise IndexError(f"index out of range for axis with size {dimsize}")
+            new_size = dimsize
+        else:
+            new_size = max(int(positions.max()) + 1, size)
+
+        if (np.diff(positions) <= 0).any():
+            raise TypeError("Indexing elements must be in increasing order")
+        if value.ndim and (value.ndim != self.ndim or value.shape[axis] != index.size):
+            raise IndexError("shape of data does not conform to index array")
+        return new_size
 
     def _add_fillvalue(self, fillvalue):
         """Add _FillValue attribute.

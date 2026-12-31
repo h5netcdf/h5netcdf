@@ -3,6 +3,7 @@ Change Log
 
 Development version (unreleased):
 
+- Fix legacy API writes with integer index lists, arrays or boolean masks along unlimited dimensions, which raised ``AttributeError``. by `hersh11 <https://github.com/hersh11>`_
 - Fix enum variables ignoring ``data``, compression, chunking and the unlimited size of their dimensions. ``data`` was silently lost, and writing along an unlimited dimension raised ``TypeError``. Create enum type via h5py high-level API. (:issue:`355`) by `prabaljainn <https://github.com/prabaljainn>`_
 - Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
 - Allow scalar variables to be created using absolute root paths in ``NETCDF4_CLASSIC`` files, consistently with relative names. (:issue:`358`) by {at}`Harshit-2118`

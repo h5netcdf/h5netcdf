@@ -3806,3 +3806,65 @@ def test_enum_variable_partial_write(tmp_local_netcdf):
     with h5netcdf.File(tmp_local_netcdf) as ds:
         assert np.ma.getdata(ds["v"][:]).tolist() == [2, 1, 2, 0, 0]
         assert np.ma.getdata(ds["w"][:]).tolist() == [2, 1, 2, 1, 1]
+
+
+@pytest.mark.parametrize(
+    "key, expected",
+    [
+        ([0, 2], [10, 2, 30]),
+        (np.array([True, False, True]), [10, 2, 30]),
+        ([1, 4], [1, 10, 3, -1, 30]),
+        ([-3, -1], [10, 2, 30]),
+        ([-1, 2], None),
+        ([2, 0], None),
+        ([1, 1], None),
+        ([-4, 0], None),
+    ],
+)
+def test_legacyapi_index_array_write_unlimited(tmp_local_netcdf, key, expected):
+    with legacyapi.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("t", None)
+        v = ds.createVariable("v", "i4", ("t",), fill_value=-1)
+        v[:] = [1, 2, 3]
+        if expected is None:
+            with raises((IndexError, TypeError)):
+                v[key] = [10, 30]
+            expected = [1, 2, 3]
+        else:
+            v[key] = [10, 30]
+        np.testing.assert_array_equal(v[:], expected)
+        assert ds.dimensions["t"].size == len(expected)
+
+
+def test_legacyapi_index_array_write_wrong_shape_does_not_resize(tmp_local_netcdf):
+    with legacyapi.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("t", None)
+        v = ds.createVariable("t", "i4", ("t",))
+        v[:] = [1, 2, 3]
+        with raises(IndexError):
+            v[[1, 5]] = [10, 20, 30]
+        assert len(ds.dimensions["t"]) == 3
+        v[[1, 5]] = 7
+        assert v[1] == v[5] == 7
+        assert len(ds.dimensions["t"]) == 6
+
+
+def test_legacyapi_index_array_write_classic_char_raises(tmp_local_netcdf):
+    # the CLASSIC character write ignores the key, so it must not be reached
+    with legacyapi.Dataset(tmp_local_netcdf, "w", format="NETCDF4_CLASSIC") as ds:
+        ds.createDimension("t", None)
+        v = ds.createVariable("v", "S1", ("t",))
+        v[:] = np.array([b"a", b"b", b"c"])
+        with raises(TypeError):
+            v[[0, 2]] = np.array([b"x", b"y"])
+        assert v[:].tolist() == [b"a", b"b", b"c"]
+
+
+def test_legacyapi_range_write_unlimited_classic_char(tmp_local_netcdf):
+    # range keys could be written before index arrays were handled
+    with legacyapi.Dataset(tmp_local_netcdf, "w", format="NETCDF4_CLASSIC") as ds:
+        ds.createDimension("t", None)
+        v = ds.createVariable("v", "S1", ("t",))
+        v[:] = np.array([b"a", b"b", b"c"])
+        v[range(3)] = np.array([b"x", b"y", b"z"])
+        assert v[:].tolist() == [b"x", b"y", b"z"]
