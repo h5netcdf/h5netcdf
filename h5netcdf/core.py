@@ -18,7 +18,6 @@ from .utils import (
     Frozen,
     _commit_enum_type,
     _create_classic_string_dataset,
-    _create_enum_dataset,
     _create_enum_dataset_attribute,
     _create_string_attribute,
     _readonly_cached_property,
@@ -1440,14 +1439,15 @@ class Group(Mapping):
             _create_classic_string_dataset(
                 self._h5group._id, h5name, data, shape, chunks
             )
-        elif self._root._h5py.__name__ == "h5py" and isinstance(dtype, EnumType):
-            # use low level API for creating ENUMS
-            _create_enum_dataset(self, h5name, shape, dtype, h5fillvalue)
         else:
+            h5dtype = dtype
+            if self._root._h5py.__name__ == "h5py" and isinstance(dtype, EnumType):
+                # a transient copy of the committed type keeps enums ordered by value
+                h5dtype = h5py.Datatype(dtype._h5ds.id.copy())
             self._h5group.create_dataset(
                 h5name,
                 shape,
-                dtype=dtype,
+                dtype=h5dtype,
                 data=data,
                 chunks=chunks,
                 fillvalue=h5fillvalue,
