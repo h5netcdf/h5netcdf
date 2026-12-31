@@ -1,6 +1,10 @@
 Change Log
 ----------
 
+Development version (unreleased):
+
+- Fix legacy API writes to ``[start:]`` on unlimited dimensions that silently dropped a single appended record or raised a broadcast error for a batch. (:issue:`352`) by `Darssal <https://github.com/Darssal>`_
+
 Version 1.9.0 (December 14th, 2026):
 
 - Stop adding ``_Netcdf4Dimid`` to regular variables when they are created. The attribute is now written only for dimension scales, matching `latest netCDF-C behavior <https://github.com/Unidata/netcdf-c/pull/3483>`_. (:pull:`342`) by `Kai Mühlbauer <https://github.com/kmuehlbauer>`_
