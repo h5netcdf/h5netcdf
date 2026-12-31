@@ -3734,7 +3734,6 @@ def test_scalar_creation_root_path(
             assert f["scalar"].shape == ()
             assert f["scalar"][()] == value
 
-            
 @requires_netCDF4
 def test_enum_variable_storage_options(tmp_local_netcdf):
     import netCDF4
