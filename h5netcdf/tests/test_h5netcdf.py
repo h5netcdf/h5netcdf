@@ -3705,6 +3705,109 @@ def test_empty_string_attribute_classic_write_module(
         assert ds["v"].getncattr("empty") == ""
 
 
+@requires_h5py
+@pytest.mark.parametrize("format", ["NETCDF4", "NETCDF4_CLASSIC"])
+@pytest.mark.parametrize("name", ["scalar", "/scalar"])
+@pytest.mark.parametrize("dtype,value", [("f4", 2.5), ("i4", -12)])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_scalar_creation_root_path(
+    tmp_local_netcdf, format, name, dtype, value, legacy
+):
+    cls = legacyapi.Dataset if legacy else h5netcdf.File
+    with cls(tmp_local_netcdf, "w", format=format) as f:
+        if legacy:
+            var = f.createVariable(name, dtype, (), fill_value=-99)
+        else:
+            var = f.create_variable(name, (), dtype=dtype, fillvalue=-99)
+        assert var.shape == ()
+        var[()] = value
+        assert f["scalar"][()] == value
+        assert tuple(f.dimensions) == ()
+    with h5netcdf.File(tmp_local_netcdf, "r") as f:
+        assert f["scalar"].shape == ()
+        assert f["scalar"][()] == value
+    if has_netCDF4:
+        import netCDF4
+
+        with netCDF4.Dataset(tmp_local_netcdf, "r") as f:
+            assert f.data_model == format
+            assert f["scalar"].shape == ()
+            assert f["scalar"][()] == value
+
+
+@requires_netCDF4
+def test_enum_variable_storage_options(tmp_local_netcdf):
+    import netCDF4
+
+    with h5netcdf.File(tmp_local_netcdf, "w") as ds:
+        ds.dimensions = {"x": 3, "t": None}
+        enum = ds.create_enumtype("u1", "color", {"red": 0, "green": 1, "blue": 2})
+        ds.create_variable(
+            "v", ("x",), dtype=enum, data=np.array([2, 1, 2]), compression="gzip"
+        )
+        ds.create_variable("u", ("t",), dtype=enum, fillvalue=0)
+        ds.resize_dimension("t", 2)
+        ds["u"][:] = [1, 2]
+
+    with netCDF4.Dataset(tmp_local_netcdf) as ds:
+        ds.set_auto_mask(False)
+        assert ds["v"][:].tolist() == [2, 1, 2]
+        assert ds["v"].filters()["zlib"]
+        assert ds["u"][:].tolist() == [1, 2]
+        assert ds["u"].datatype.enum_dict == {"red": 0, "green": 1, "blue": 2}
+
+
+@pytest.mark.filterwarnings("ignore:Creating variable with default fill_value")
+@pytest.mark.parametrize("fill_value", [None, 1])
+def test_enum_variable_storage_options_legacyapi(
+    tmp_local_netcdf, netcdf_write_module, fill_value
+):
+    if fill_value is None and netcdf_write_module.__name__ == "netCDF4":
+        pytest.skip("default fill value of enums depends on the netcdf-c version")
+
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("x", 5)
+        ds.createDimension("t", None)
+        enum = ds.createEnumType("u1", "color", {"red": 0, "green": 1, "missing": 255})
+        kwargs = dict(zlib=True, fill_value=fill_value)
+        v = ds.createVariable("v", enum, ("x",), **kwargs)
+        u = ds.createVariable("u", enum, ("t",), **kwargs)
+        # write only parts, the remaining values are filled
+        v[:2] = np.array([1, 0], "u1")
+        u[2:4] = np.array([1, 0], "u1")
+
+    fill = 255 if fill_value is None else fill_value
+
+    with legacyapi.Dataset(tmp_local_netcdf) as ds:
+        assert ds["v"].filters()["zlib"]
+        assert np.ma.getdata(ds["v"][:]).tolist() == [1, 0, fill, fill, fill]
+        assert np.ma.getdata(ds["u"][:]).tolist() == [fill, fill, 1, 0]
+
+    if has_netCDF4:
+        import netCDF4
+
+        with netCDF4.Dataset(tmp_local_netcdf) as ds:
+            ds.set_auto_mask(False)
+            assert ds["v"].filters()["zlib"]
+            assert ds["v"][:].tolist() == [1, 0, fill, fill, fill]
+            assert ds["u"][:].tolist() == [fill, fill, 1, 0]
+
+
+@pytest.mark.filterwarnings("ignore:Creating variable with default fill_value")
+def test_enum_variable_partial_write(tmp_local_netcdf):
+    with h5netcdf.File(tmp_local_netcdf, "w") as ds:
+        ds.dimensions = {"x": 5}
+        enum = ds.create_enumtype("u1", "color", {"red": 0, "green": 1, "blue": 2})
+        ds.create_variable("v", ("x",), dtype=enum, compression="gzip")
+        ds.create_variable("w", ("x",), dtype=enum, compression="gzip", fillvalue=1)
+        for name in ("v", "w"):
+            ds[name][:3] = [2, 1, 2]
+
+    with h5netcdf.File(tmp_local_netcdf) as ds:
+        assert np.ma.getdata(ds["v"][:]).tolist() == [2, 1, 2, 0, 0]
+        assert np.ma.getdata(ds["w"][:]).tolist() == [2, 1, 2, 1, 1]
+
+
 @pytest.mark.parametrize(
     "key, value",
     [

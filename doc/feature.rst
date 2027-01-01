@@ -52,3 +52,28 @@ Numeric attributes read through h5py
 With the h5py backend, h5netcdf stores a numeric scalar attribute and a
 one-element numeric sequence as the same on-disk representation, a one-element array. As a result, the original distinction between a scalar and a sequence is lost. When read through h5netcdf, either attributes is returned as scalar. When read directly through h5py, either is returned as an array with shape ``(1,)``. 
 This behavior is consistent with how netCDF4-Python and netCDF-C handle one-element numeric attributes.
+
+Zstandard compression with h5py
+--------------------------------
+
+With the h5py backend, install and import the optional ``hdf5plugin`` package
+to register the Zstandard filter. Instead of passing ``compression="zstd"``,
+unpack the filter's ``compression`` and ``compression_opts`` arguments into
+``create_variable``:
+
+.. code-block:: python
+
+    import h5netcdf
+    import hdf5plugin
+
+    with h5netcdf.File("counts.nc", "w", backend="h5py") as f:
+        f.dimensions["x"] = 4
+        f.create_variable("counts", ("x",), data=[1, 1, 2, 3], **hdf5plugin.Zstd(clevel=3))
+
+    with h5netcdf.File("counts.nc", "r", backend="h5py") as f:
+        counts = f["counts"]
+        assert counts.filters()["zstd"]
+        assert counts[:].tolist() == [1, 1, 2, 3]
+
+Readers also need the Zstandard filter available to HDF5. In a new Python
+process using h5py, import ``hdf5plugin`` before reading the compressed data.
