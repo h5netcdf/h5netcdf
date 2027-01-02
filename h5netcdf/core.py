@@ -1292,15 +1292,15 @@ class Group(Mapping):
         if self._root._format == "NETCDF4_CLASSIC":
             _check_classic_unlimited(value)
 
-        for k, dim in self._all_dimensions.maps[0].items():
-            if k in value:
-                size = value[k]
+        for dim_name, dim in self._all_dimensions.maps[0].items():
+            if dim_name in value:
+                size = value[dim_name]
                 unchanged = size in (None, 0) if dim.isunlimited() else dim.size == size
                 if not unchanged:
-                    raise ValueError(f"cannot modify existing dimension {k!r}")
+                    raise ValueError(f"cannot modify existing dimension {dim_name!r}")
             else:
                 raise ValueError(
-                    f"new dimensions do not include existing dimension {k!r}"
+                    f"new dimensions do not include existing dimension {dim_name!r}"
                 )
         self._dimensions.update(
             {k: v for k, v in value.items() if k not in self._dimensions}
