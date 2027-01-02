@@ -1292,15 +1292,21 @@ class Group(Mapping):
         if self._root._format == "NETCDF4_CLASSIC":
             _check_classic_unlimited(value)
 
-        for k, v in self._all_dimensions.maps[0].items():
+        for k, dim in self._all_dimensions.maps[0].items():
             if k in value:
-                if v != value[k]:
+                size = value[k]
+                unchanged = (
+                    size in (None, 0) if dim.isunlimited() else dim.size == size
+                )
+                if not unchanged:
                     raise ValueError(f"cannot modify existing dimension {k!r}")
             else:
                 raise ValueError(
                     f"new dimensions do not include existing dimension {k!r}"
                 )
-        self._dimensions.update(value)
+        self._dimensions.update(
+            {k: v for k, v in value.items() if k not in self._dimensions}
+        )
 
     def _create_child_group(self, name):
         if name in self:
