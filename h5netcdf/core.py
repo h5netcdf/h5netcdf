@@ -1295,9 +1295,7 @@ class Group(Mapping):
         for k, dim in self._all_dimensions.maps[0].items():
             if k in value:
                 size = value[k]
-                unchanged = (
-                    size in (None, 0) if dim.isunlimited() else dim.size == size
-                )
+                unchanged = size in (None, 0) if dim.isunlimited() else dim.size == size
                 if not unchanged:
                     raise ValueError(f"cannot modify existing dimension {k!r}")
             else:
