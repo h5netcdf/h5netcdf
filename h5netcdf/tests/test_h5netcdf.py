@@ -866,6 +866,15 @@ def test_error_handling(tmp_local_or_remote_netcdf):
             ds.create_group("subgroup")
 
 
+def test_dimensions_setter_keeps_existing(tmp_local_netcdf):
+    with h5netcdf.File(tmp_local_netcdf, "w") as ds:
+        ds.dimensions = {"x": 3, "t": None}
+        ds.dimensions = {"x": 3, "t": None, "y": 2}
+        assert list(ds.dimensions) == ["x", "t", "y"]
+        assert ds.dimensions["y"].size == 2
+        assert ds.dimensions["t"].isunlimited()
+
+
 def test_decode_string_error(tmp_local_or_remote_netcdf):
     write_h5netcdf(tmp_local_or_remote_netcdf)
     with raises(TypeError, match="keyword argument is not allowed"):
