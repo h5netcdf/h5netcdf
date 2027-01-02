@@ -2618,6 +2618,24 @@ def test_dimensions_in_parent_groups(tmpdir, local_backend):
             assert repr(ds0["group00"]["x"]) == repr(ds1["group00"]["x"])
 
 
+def test_scalar_named_like_parent_dimension(
+    tmp_local_netcdf, netcdf_write_module, netcdf_read_module
+):
+    with netcdf_write_module.Dataset(tmp_local_netcdf, "w") as ds:
+        ds.createDimension("time", 3)
+        ds.createVariable("time", "f8", ("time",))[:] = [1.0, 2.0, 3.0]
+        group = ds.createGroup("forecast")
+        group.createVariable("time", "f8", ())[...] = 42.0
+
+    reader = getattr(netcdf_read_module, "Dataset", None) or netcdf_read_module.File
+    with reader(tmp_local_netcdf, "r") as ds:
+        assert ds["time"].dimensions == ("time",)
+        scalar = ds["forecast"].variables["time"]
+        assert scalar.dimensions == ()
+        assert scalar.shape == ()
+        assert scalar[...] == 42.0
+
+
 @requires_h5py
 def test_array_attributes(write_backend, read_backend, tmp_backend_netcdf):
     import h5py
